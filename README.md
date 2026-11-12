@@ -17,17 +17,16 @@ IoT-based Flood Early Warning System using Raspberry Pi 4.
 
 ## Hardware
 
-- Raspberry Pi 4
-- MCP3008 ADC (SPI)
-- 1x Logic Level Converter (5V digital signals → GPIO only)
-- BME280 (I2C)
+- Raspberry Pi 4 Model B + EFWS HAT PCB (`docs/PCB.md`)
+- MCP3008 ADC (SPI), on the PCB
+- BME280 + DFRobot SEN0575 rainfall (I2C)
 - Submersible pressure sensor (4-20mA loop, water level)
-- DC 0-25V voltage sensor module (battery)
-- RS485 Anemometer
-- A7670E or SIM7600 4G LTE HAT (only one installed at a time)
-- LiFePO4 Battery
-- Solar Panel
-- Relay + Siren (local alarm)
+- JSN-SR04T ultrasonic, YF-S201 water flow (5V signals via on-board dividers)
+- UART wind-direction sensor, RS485 anemometer (USB)
+- Battery voltage via on-board divider
+- A7670E or SIM7600 4G LTE (USB, only one installed at a time)
+- LiFePO4 Battery + Solar Panel (`docs/PowerSystem.md`)
+- 5V relay module + 12V Siren (local alarm)
 
 See `docs/Pinout.md` for full wiring reference.
 

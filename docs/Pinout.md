@@ -1,318 +1,294 @@
 # EFWS — Output & Wiring Reference
 
-Final hardware:
-**Raspberry Pi 4 · MCP3008 (SPI ADC 8-ch) · 1x Logic Level Converter (5V digital → GPIO only)
-· BME280 (I2C)
-· Submersible Pressure Sensor (4-20mA loop) · DC Voltage Sensor Module 0-25V (battery)
-· RS485 Anemometer · A7670E OR SIM7600 (auto-detect, only one installed)
-· 5V Relay · 12V Siren**
+Final hardware (EFWS HAT PCB on a Raspberry Pi 4 Model B):
+**Raspberry Pi 4 · EFWS HAT PCB · MCP3008 (SPI ADC 8-ch) · BME280 (I2C)
+· DFRobot SEN0575 rainfall (I2C) · Submersible Pressure Sensor (4-20mA loop)
+· JSN-SR04T ultrasonic · YF-S201 water flow · UART wind-direction sensor
+· RS485 Anemometer (USB) · A7670E OR SIM7600 (USB, auto-detect)
+· 5V Relay module · 12V Siren**
 
-> There is no flame sensor in this hardware. There is no separate buzzer — a
-> single relay + siren is enough (2 alarm escalation levels via pulsing vs.
-> continuous-on pattern; see `alarm/siren.py`). Thresholds and alarm level
-> decisions are evaluated locally ONLY to trigger the siren in real time — they
-> are not stored in the local database because the official alarm evaluation occurs
-> in the backend.
+More detail: `docs/PCB.md` (PCB), `docs/PowerSystem.md` (power).
+
+> No flame sensor, no separate buzzer — one relay + siren gives 2 alarm levels
+> (WARNING = slow pulse, CRITICAL = continuous, see `alarm/siren.py`).
+> Thresholds are evaluated locally only to drive the siren; the official alarm
+> evaluation happens in the backend.
+
+### Changes from the old prototype docs — do not wire from old versions
+
+| Old docs | Now |
+|----------|-----|
+| Logic Level Converter on every signal | 10k/20k dividers, only for 5V digital inputs (YF-S201, JSN-SR04T ECHO) |
+| Pressure: 250Ω → LLC → CH4 | 100Ω → **CH0** directly |
+| Battery: 0-25V module → LLC → CH5 | 30k/7.5k divider (÷5) → **CH3** directly |
+| MQ-2, MQ-135, soil probes | Removed |
 
 ---
 
-## 1. Raspberry Pi 4 — Pins Used (BCM Numbering)
+## 1. Raspberry Pi 4 — Pins Used (BCM numbering)
 
 | Function | GPIO (BCM) | Physical Pin | Notes |
 |----------|------------|--------------|-------|
-| SPI SCLK (MCP3008) | GPIO11 | Pin 23 | SPI clock |
-| SPI MISO (MCP3008) | GPIO9  | Pin 21 | Data from MCP3008 |
-| SPI MOSI (MCP3008) | GPIO10 | Pin 19 | Data to MCP3008 |
-| SPI CE0  (MCP3008) | GPIO8  | Pin 24 | Chip select |
-| I2C SDA (BME280)   | GPIO2  | Pin 3  | I2C data |
-| I2C SCL (BME280)   | GPIO3  | Pin 5  | I2C clock |
-| YF-S201 flow pulses (input) | GPIO16 | Pin 36 | Via LLC LV-1 (`GPIO_YF`) |
-| Siren Relay (output) | GPIO27 | Pin 13 | To 5V relay IN |
-| Status LED (output, optional) | GPIO23 | Pin 16 | Heartbeat indicator |
-| 5V Rail | — | Pin 2 & 4 | Power LLC HV (do not use this for high current) |
-| 3.3V Rail | — | Pin 1 & 17 | Power LLC LV, MCP3008 VDD/VREF, BME280 |
-| GND | — | Pin 6, 9, 14, 20, 25, 30, 34, 39 | Shared ground |
+| 3.3V rail | — | 1, 17 | MCP3008, BME280, SEN0575, wind direction |
+| 5V rail | — | 2, 4 | Relay module, YF-S201, JSN-SR04T |
+| GND | — | 6, 9, 14, 20, 25, 30, 34, 39 | All connected |
+| I2C SDA | GPIO2 | 3 | BME280 + SEN0575 |
+| I2C SCL | GPIO3 | 5 | BME280 + SEN0575 |
+| UART TXD → wind sensor RX | GPIO14 | 8 | |
+| UART RXD ← wind sensor TX | GPIO15 | 10 | |
+| JSN-SR04T ECHO | GPIO18 | 12 | Via divider |
+| Siren relay IN | GPIO27 | 13 | Active-LOW (default) |
+| JSN-SR04T TRIG | GPIO22 | 15 | |
+| Status LED | GPIO23 | 16 | Heartbeat |
+| SPI MOSI → MCP3008 DIN | GPIO10 | 19 | |
+| SPI MISO ← MCP3008 DOUT | GPIO9 | 21 | |
+| SPI SCLK → MCP3008 CLK | GPIO11 | 23 | |
+| SPI CE0 → MCP3008 CS | GPIO8 | 24 | |
+| YF-S201 pulses | GPIO16 | 36 | Via divider |
 
-Enable interfaces:
+All Pi GPIO pins and MCP3008 inputs: **0-3.3V only**.
+
 ```bash
 sudo raspi-config
 # Interface Options → SPI → Yes
 # Interface Options → I2C → Yes
-```
-
----
-## 2. BME280 & Rainfall Sensors — I2C Wiring (ambient: temperature / humidity / pressure)
-
-### BME280 (ambient: temperature / humidity / pressure)
-| BME280 pin | Connects to |
-|-----------|-----------|
-| VIN | Pi 3.3V |
-| GND | Common GND |
-| SCL | GPIO3 (Pin 5) |
-| SDA | GPIO2 (Pin 3) |
-
-I2C address: `0x76` (or `0x77` depending on the module's solder jumper).
-
-### DFRobot Gravity Rainfall Sensor (SEN0575) — Tipping Bucket
-| Sensor pin | Connects to |
-|-----------|-----------|
-| VCC | Pi 3.3V |
-| GND | Common GND |
-| SCL | GPIO3 (Pin 5) — **same as the BME280** |
-| SDA | GPIO2 (Pin 3) — **same as the BME280** |
-
-I2C address: `0x1D` (`RAINFALL_I2C_ADDRESS` in `config/settings.py`) —
-**different from the BME280 (`0x76`/`0x77`)**, so wiring them in parallel on the
-same I2C bus is safe, no multiplexer needed.
-
-```bash
-i2cdetect -y 1     # should show 0x76 (or 0x77 if address differs)
-python3 tests/test_bme280.py
+# Interface Options → Serial Port → login shell: No, hardware: Yes
+# add  dtoverlay=disable-bt  to /boot/firmware/config.txt, then reboot
 ```
 
 ---
 
-## 3. MCP3008 — Wiring to Raspberry Pi
+## 2. MCP3008 — Wiring to Raspberry Pi
 
 | MCP3008 Pin | Connect To | Notes |
 |-------------|------------|-------|
-| VDD (pin 16) | Pi 3.3V | **DO NOT USE 5V** |
-| VREF (pin 15) | Pi 3.3V | ADC scale 0-3.3V = raw 0-1023 |
-| AGND (pin 14) | Common GND | |
-| CLK (pin 13)  | GPIO11 (SCLK) | |
-| DOUT (pin 12) | GPIO9 (MISO)  | |
-| DIN (pin 11)  | GPIO10 (MOSI) | |
-| CS/SHDN (pin 10) | GPIO8 (CE0) | |
-| DGND (pin 9)  | Common GND | |
-| CH0, CH3 | See channel table below | Wired directly — **no LLC** |
-| CH1, CH4-CH7 | Spare, not wired | |
-| CH2 | **Damaged — do not use** | |
+| VDD (16), VREF (15) | 3.3V | **Never 5V**; 100nF decoupling |
+| AGND (14), DGND (9) | GND | |
+| CLK (13) | GPIO11 | |
+| DOUT (12) | GPIO9 | |
+| DIN (11) | GPIO10 | |
+| CS (10) | GPIO8 | |
 
-Verification: `ls /dev/spidev*` → should show `/dev/spidev0.0`
+| Channel | Signal | Voltage at pin |
+|---------|--------|----------------|
+| **CH0** | Pressure sensor (100Ω burden) | 0.4-2.0V |
+| **CH3** | Battery ÷ 5 | ~2.6V typ, max 2.92V |
+| CH1, CH2, CH4-CH7 | Spare | — |
 
----
-
-## 4. MCP3008 Channel Map — analog inputs connect DIRECTLY (no LLC)
-
-Every analog input must stay **below 3.3V** (MCP3008 VREF) and is wired **directly** to the
-MCP3008. Scale a higher voltage down with a resistor divider — **never route an analog signal
-through the LLC** (see "Why analog must not go through the LLC" below).
-
-| Channel | Signal | Voltage at pin | Notes |
-|---------|--------|----------------|-------|
-| **CH0** | Pressure sensor (via **R_BURDEN** 100Ω) | 0.4-2.0V | Water level (4-20mA loop) |
-| **CH3** | Voltage Sensor Module **S** | battery ÷ 5 (~2.6V, max ~2.9V) | Battery voltage |
-| CH1, CH4-CH7 | *(spare / expansion)* | — | — |
-| CH2 | **damaged** — reads ~2.92V even when grounded | — | do not use |
-
-### Logic Level Converter — 5V DIGITAL signals into Pi GPIO only
-
-The LLC is only for **digital** (high/low) signals from 5V sensors going into Pi GPIO
-(max 3.3V). It does not connect to the MCP3008.
-
-| LLC | HV Side (5V) ← from sensor | LV Side (3.3V) → to | Notes |
-|-----|---------------------------|---------------------|-------|
-| HV-1 / LV-1 | YF-S201 signal (5V pulses) | Pi GPIO (`GPIO_YF`, default 16) | water flow digital |
-| other channels | *(spare)* — e.g. JSN-SR04T ECHO if the sensor runs on 5V | Pi GPIO | measure the signal first: 5V → via LLC, ≤3.3V → direct |
-
-**Why analog must not go through the LLC:** a typical BSS138 LLC board has a 10kΩ pull-up
-on every pin — HV pins to 5V, LV pins to 3.3V. A digital signal only needs "high" or "low",
-so the pull-ups don't matter there. An analog signal needs its exact voltage, and the
-pull-ups change it:
-- HV side: the pull-up drags the sensor voltage upward toward 5V.
-- LV side: any input above ~1.8V comes out as 3.3V ("high"), and an idle LV pin also
-  sits at 3.3V, so the exact voltage is lost.
-- TXS0108E-type LLCs are worse: their outputs snap to 0V or 3.3V.
-
-### LLC Module Wiring
-
-```
-LLC:
-  HV  pin  ←── 5V  (from buck converter / Pi pin 2/4)
-  LV  pin  ←── 3.3V (from Pi pin 1/17)
-  GND HV   ←── common ground
-  GND LV   ←── common ground
-```
+Verify: `ls /dev/spidev*` → `/dev/spidev0.0`
 
 ---
 
-## 5. Sensor-by-Sensor Wiring Details
+## 3. Signal-Level Rules
 
-### YF-S201 (Water Flow Sensor)
-| Sensor pin | Connect to |
-|-----------|------------|
-| VCC | 5V (directly from source) |
-| GND | Common ground |
-| Signal (5V pulses) | LLC **HV-1** → LV-1 → Pi **GPIO16** (`GPIO_YF`, Pin 36) — digital, not to the MCP3008 |
-
-### Submersible Pressure Sensor — 4-20mA loop (Water Level)
-
-This sensor is a **2-wire loop-powered device** (not a direct 0-5V sensor), so its wiring differs from other sensors: it requires a precise **burden resistor** to convert the loop current into a voltage readable by the ADC.
+- **Analog → MCP3008 directly, never through a level shifter.** LLC boards have
+  10k pull-ups on every pin that pull an analog voltage toward 5V/3.3V, so the
+  reading is wrong. Scale higher voltages with a resistor divider.
+- **5V digital inputs → 10k/20k divider** (5V × 20/30 = 3.33V):
 
 ```
-PSU 12-24V (+) ──────────► Sensor Loop V+
-                                  │
-                    Sensor (variable 4-20mA depending on pressure/depth)
-                                  │
-                                  ▼
-                    ┌─────────────────────────┐
-                    │  R_BURDEN = 100Ω 0.1%   │
-                    │  (precision, low-drift)  │
-                    └────────────┬────────────┘
-                                 │ tap here →  0.4-2.0V
-                                 ▼
-                       MCP3008 CH0  (direct, NO LLC)
-                                 │
-PSU 12-24V (−) ──────────► common ground (after R_BURDEN)
+5V signal ── 10kΩ ──┬── Pi GPIO
+                  20kΩ
+                    │
+                   GND
+```
+
+- **Pi outputs** (JSN TRIG, relay IN) are driven at 3.3V directly.
+
+---
+
+## 4. Sensor-by-Sensor Wiring Details
+
+### BME280 (temperature / humidity / pressure) — I2C
+| Pin | Connect to |
+|-----|-----------|
+| VIN | 3.3V |
+| GND | GND |
+| SCL | GPIO3 (pin 5) |
+| SDA | GPIO2 (pin 3) |
+
+Address `0x76` (or `0x77`, set `EFWS_BME280_ADDR`). Mount it in the enclosure
+vent, away from the Pi's heat.
+
+### DFRobot SEN0575 Rainfall — I2C
+| Pin | Connect to |
+|-----|-----------|
+| VCC | 3.3V |
+| GND | GND |
+| SCL | GPIO3 (pin 5) — shared with BME280 |
+| SDA | GPIO2 (pin 3) — shared with BME280 |
+
+Address `0x1D` — different from the BME280, so no multiplexer needed.
+Check: `i2cdetect -y 1` → shows `1d` and `76`/`77`.
+
+### Submersible Pressure Sensor — 4-20mA loop (water level)
+```
+ off-board:  15V supply (+) ──► Sensor V+
+                                Sensor return ──► PCB J4-1 (LOOP IN)
+             15V supply (−) ──► PCB J4-2 (GND)
+
+ on PCB:     J4-1 ──┬──────────── MCP3008 CH0
+                    ├── 100nF ── GND
+             R_BURDEN 100Ω 0.1%
+                    │
+                   GND ── J4-2
 ```
 
 | Point | Connect to |
 |-------|------------|
-| Loop V+ | PSU 12-24V (+) — **not** from Pi/buck converter 5V |
-| Loop output (after sensor) | Top of R_BURDEN (100Ω, 0.1%) |
-| Bottom of R_BURDEN | Common ground & PSU (−) |
-| Sensor/R_BURDEN connection point | MCP3008 **CH0** (pin 1) directly (no LLC) |
+| Sensor V+ | External 15V supply (+), directly — the 15V does **not** enter the PCB |
+| Sensor return | PCB J4-1 → top of R_BURDEN (100Ω, 0.1%) → MCP3008 **CH0** |
+| 15V supply − | PCB J4-2 (GND) — required, it closes the loop and gives the common ground |
 
-**Why 100Ω?**
-- 4mA × 100Ω = **0.4V** → "empty" level (0m)
-- 20mA × 100Ω = **2.0V** → "full" level (`PRESSURE_RANGE_M` — adjust to your sensor datasheet)
-- 2.0V max stays below the MCP3008 VREF (3.3V), so the signal goes straight to CH0 without the LLC.
-  `EFWS_PRESSURE_BURDEN_OHM` in `.env` must match the installed resistor (default 100).
+- 4mA × 100Ω = **0.4V** (empty), 20mA × 100Ω = **2.0V** (full).
+- `.env`: `EFWS_PRESSURE_BURDEN_OHM=100`, `EFWS_PRESSURE_RANGE_M` = sensor range
+  from the datasheet (default 3.0).
+- `waterLevelCurrentMa` ≈ 0mA means a **broken cable**, not empty water.
 
-The conversion formula is in `sensors/pressure.py`. **Adjust** `EFWS_PRESSURE_RANGE_M`
-in `.env` to match the physical sensor depth/pressure range (many variants: 0-5m,
-0-10m, 0-20m). The API payload sends two values from this sensor: `waterLevel` (meters)
-and `waterLevelCurrentMa` (raw loop current, useful for the backend to detect a loop break — a sudden drop to ~0mA means a broken cable, not empty water).
+### Battery Voltage — on-board divider
+```
+Battery+ ── J2-1 ── 30kΩ ──┬── MCP3008 CH3
+                                ├── 100nF ── GND
+                              7.5kΩ
+                                │
+                          GND ── J2-2 ── Battery−
+```
+- J2 is a **measurement** connection only (< 1mA), it does not power the board.
+- Ratio 5.0: `V_battery = raw / 1023 × 3.3 × 5`.
+- Calibrate: `EFWS_BATTERY_DIVIDER_RATIO = V_battery / V_CH3` (multimeter).
+- `EFWS_BATTERY_MAX_V` / `EFWS_BATTERY_MIN_V` default 12.6V / 9.0V.
 
-### DC Voltage Sensor Module 0-25V (Battery)
+### YF-S201 (water flow)
+| Wire | Connect to |
+|------|-----------|
+| VCC (red) | 5V |
+| GND (black) | GND |
+| SIG (yellow) | 10k/20k divider → **GPIO16** (pin 36) |
 
-This module already includes an internal voltage divider (no need to build one yourself).
+- Digital pulses — does **not** go to the MCP3008.
+- `EFWS_FLOW_PULSES_PER_LITER` default 12.0 (2-inch); calibrate with a known volume.
 
-| Module pin | Connect to |
-|------------|------------|
-| IN+ | Battery+ terminal (12V LiFePO4 or similar) |
-| IN− | Battery− **after the BMS (P−)** — not the raw cell negative (B−) |
-| GND (output side) | Common ground |
-| S (output = battery ÷ 5) | MCP3008 **CH3** directly |
+### JSN-SR04T (ultrasonic distance)
+| Pin | Connect to |
+|-----|-----------|
+| 5V | 5V |
+| GND | GND |
+| TRIG | **GPIO22** (pin 15), direct |
+| ECHO | 10k/20k divider → **GPIO18** (pin 12) |
 
-S stays below 3.3V for any battery up to 16.5V (14.4V → 2.88V), so it connects to CH3 directly.
+Module must be in trigger/echo mode (the default mode).
 
-Formula: `V_battery = raw / 1023 × MCP3008_VREF × BATTERY_DIVIDER_RATIO` (default 5.0).
-To calibrate, measure the battery and S with a multimeter and set
-`EFWS_BATTERY_DIVIDER_RATIO = V_battery / V_S`. Calibrate `BATTERY_MAX_V` /
-`BATTERY_MIN_V` in `.env` according to your battery specification (default 12.6V full,
-9.0V empty, suitable for 3S LiFePO4 packs).
+### UART Wind-Direction Sensor
+| Wire | Connect to |
+|------|-----------|
+| VCC (red) | 3.3V |
+| GND (black) | GND |
+| TX (yellow) | **GPIO15** / RXD (pin 10) |
+| RX (green) | **GPIO14** / TXD (pin 8) |
 
-### RS485 Anemometer (Modbus RTU)
+- Protocol `*<1-8>#` (N/NE/E/SE/S/SW/W/NW), 9600 baud, `/dev/serial0`.
+- Needs `dtoverlay=disable-bt`, otherwise the Pi 4 mini-UART's baud rate drifts.
+  Check: `ls -l /dev/serial0` → `ttyAMA0`.
+
+### RS485 Anemometer (wind speed, Modbus RTU)
 | Connection | Connect to |
 |-----------|------------|
-| A (D+) | USB-RS485 converter terminal A |
-| B (D−) | USB-RS485 converter terminal B |
-| VCC | 12V or 5V depending on unit datasheet |
-| GND | Common ground |
+| A (D+) | USB-RS485 adapter A |
+| B (D−) | USB-RS485 adapter B |
+| VCC | External 12V (or 5V, per datasheet) — wired directly, not through the PCB |
+| GND | Supply − |
 
-USB-RS485 → Pi USB port → appears as `/dev/ttyUSB0`. **No LLC required.**
+USB-RS485 → Pi USB → `/dev/ttyUSB0`. Defaults: 9600 baud, slave ID 1,
+register 0, scale 0.1 — check against the datasheet.
 
-### A7670E OR SIM7600 (choose one)
-
-No different wiring is required between them — **install only one module**,
-`communication/sim_detector.py` will auto-detect which one is present
-(`AT+CGNSSPWR` → A7670E, `AT+CGPS` → SIM7600) and the software adapts automatically.
-
+### A7670E OR SIM7600 (4G + GNSS) — install only one
 | Connection | Details |
 |-----------|---------|
-| Power | Depends on the HAT board (usually 5V from the Pi or separate 3.7-4.2V Li-ion) |
-| Data | USB to Pi — appears as one of several `/dev/ttyUSBx` |
-| LTE antenna | Required |
-| GNSS antenna | Required separately |
-| SIM card | Install before power-on |
+| Power | Per module board (5V or 3.7-4.2V Li-ion) |
+| Data | USB → Pi, appears as several `/dev/ttyUSBx` |
+| LTE + GNSS antennas | Both required |
+| SIM card | Insert before power-on |
 
-```bash
-ls /dev/ttyUSB*
-python3 tests/test_sim_detector.py   # confirm which modem is detected
-```
+`communication/sim_detector.py` auto-detects the module. Setup:
+`docs/Setup-SIM7600E & SIM7670.md`. Check: `python3 tests/test_sim_detector.py`.
 
 ### 5V Relay → 12V Siren
-
 ```
-Control side (Pi 3.3V GPIO):          High-power side (12V):
-  GPIO27 ──────────────► IN relay       Battery+ ─── relay COM
-  5V     ──────────────► VCC relay            Relay NO ─── Siren (+)
-  GND    ──────────────► GND relay            Siren (−) ─── Battery−
+Control side (Pi):                 High-power side (12V):
+  GPIO27 ──► relay IN                Battery+  ─── relay COM
+  5V     ──► relay VCC               relay NO  ─── Siren (+)
+  GND    ──► relay GND               Siren (−) ─── Battery−
 ```
-
-> ⚠️ The 12V siren line **must never** touch any Pi pin.
-> There is no separate buzzer — this relay handles 2 escalation levels
-> (WARNING = slow pulse, CRITICAL = constant on), see `alarm/siren.py`.
+- Default **active-LOW** (IN LOW = siren on), `EFWS_RELAY_ACTIVE_LOW=true`.
+  If your module is active-HIGH, set it to `false`.
+- COM/NO: siren is off when the relay is not energized.
+- ⚠️ The 12V siren line **must never** touch any Pi pin.
 
 ---
 
-## 6. Complete Signal Block Diagram
+## 5. Signal Block Diagram
 
 ```
-Battery Sensor S (÷5, max ~2.9V, direct) ─────────────┐
-Pressure via R_BURDEN (0.4-2.0V, direct) ─────────────┤
-                                ▼
-                     MCP3008 CH0, CH3  (SPI0)
-                                │
-BME280 (I2C direct) ─────────────┤
-RS485 Anemometer (USB) ──────────┤
-A7670E / SIM7600 (USB) ──────────┤
-                                ▼
-                       Raspberry Pi 4 — main.py
-                       1) read all sensors
-                       2) SAVE to SQLite first (sensor_readings)
-                       3) local evaluation → siren (real-time, not stored)
-                       4) try to send to API — fail? queue it (api_queue)
-                       5) re-check signal every 2 minutes → auto-flush queue
-                                │ GPIO27
-                                ▼
-                        5V Relay ──► 12V Siren
+Battery ÷5 (≤2.92V) ─────────┐
+Pressure via 100Ω (0.4-2.0V) ┤
+                             ▼
+                  MCP3008 CH0, CH3 (SPI0)
+                             │
+BME280 + SEN0575 (I2C) ──────┤
+Wind direction (UART) ───────┤
+JSN-SR04T, YF-S201 (GPIO) ───┤
+RS485 Anemometer (USB) ──────┤
+A7670E / SIM7600 (USB) ──────┤
+                             ▼
+                  Raspberry Pi 4 — main.py
+                  1) read all sensors
+                  2) save to SQLite first
+                  3) local evaluation → siren
+                  4) send to API — fail? queue it
+                  5) re-check signal every 2 min → flush queue
+                             │ GPIO27
+                             ▼
+                  5V Relay ──► 12V Siren
 ```
 
 ---
 
-## 7. Power Supply for Each Load
+## 6. Power for Each Load
 
-| Load | Voltage | Source | Notes |
-|------|---------|--------|-------|
-| Raspberry Pi 4 | 5V | Buck converter output | Via GPIO pins 2/4 or USB-C |
-| MCP3008 VDD/VREF | 3.3V | Pi 3.3V rail | |
-| BME280 | 3.3V | Pi 3.3V rail | I2C direct, no LLC |
-| LLC LV | 3.3V | Pi 3.3V rail | |
-| LLC HV | 5V | Buck converter / Pi 5V rail | |
-| Submersible pressure sensor | 12-24V (loop) | **Separate PSU**, not from Pi/buck 5V | Loop-powered |
-| Voltage sensor module (battery) | Passive, tapped from Battery+/− | — | No separate supply needed |
-| RS485 anemometer | 12V or 5V | According to unit datasheet | |
-| A7670E/SIM7600 | 5V or 3.7-4.2V | According to HAT board | |
-| Relay coil | 5V | Pi 5V rail | |
-| Siren | 12V | Battery (via relay NO/COM) | |
+| Load | Voltage | Source |
+|------|---------|--------|
+| Raspberry Pi 4 | 5V | USB-C supply (5V/3A) |
+| Relay module, YF-S201, JSN-SR04T | 5V | Pi pins 2/4 |
+| MCP3008, BME280, SEN0575, wind direction | 3.3V | Pi pins 1/17 |
+| Pressure sensor loop | 15V | External 15V supply → sensor directly; return via PCB J4 |
+| RS485 anemometer | 12V | External 12V, directly |
+| A7670E / SIM7600 | 5V or 3.7-4.2V | Per module board |
+| Siren | 12V | Battery via relay COM/NO |
 
 ---
 
-## 8. Checklist Before First Power-On
+## 7. Checklist Before First Power-On
 
 ```
-[ ] SPI enabled (raspi-config → Interface → SPI)
-[ ] I2C enabled (raspi-config → Interface → I2C)
-[ ] Common ground: Pi, MCP3008, LLC, all sensors, relay, pressure PSU → one GND
-    (incl. the battery voltage module's output − pin — without it CH3 floats and reads random values)
-[ ] Battery sensor S connected directly to MCP3008 CH3
-[ ] No wire from any LLC LV pin to the MCP3008 (idle LV pins sit at 3.3V)
-[ ] MCP3008 VDD & VREF to 3.3V (not 5V)
-[ ] R_BURDEN 100Ω installed correctly in the pressure sensor loop, tapped directly to MCP3008 CH0
-[ ] Pressure sensor PSU isolated from Pi/buck converter 5V
-[ ] Voltage sensor module taps directly to Battery+/− (not through relay)
-[ ] 12V siren path only through relay COM/NO, never touching Pi pins
-[ ] Only ONE module installed: A7670E OR SIM7600 (do not install both)
-[ ] LTE + GNSS antennas installed
-[ ] SIM card installed before turning on the module
+Hardware:
+[ ] SPI, I2C, UART enabled; dtoverlay=disable-bt; serial console off
+[ ] No shorts (multimeter): 3V3–GND, 5V–GND, 3V3–5V
+[ ] Battery− on J2-2 and 15V supply − on J4-2 (common ground; otherwise CH3/CH0 float)
+[ ] 15V never on J4-1 directly — J4-1 is the sensor RETURN (15V there = 2.25W into R_BURDEN + dead MCP3008)
+[ ] MCP3008 on 3.3V, socket notch = pin 1
+[ ] 100Ω burden in the pressure loop
+[ ] YF-S201 SIG and JSN ECHO through the dividers
+[ ] Wind sensor TX → pin 10, RX → pin 8
+[ ] Siren only through relay COM/NO, never near Pi pins
+[ ] Only ONE modem; LTE + GNSS antennas; SIM inserted
 
-Software verification:
-[ ] ls /dev/spidev*    → /dev/spidev0.0 present
-[ ] i2cdetect -y 1     → BME280 address appears (0x76/0x77)
-[ ] ls /dev/ttyUSB*    → multiple ports present (modem + anemometer)
-[ ] python3 tests/test_all_sensors.py     → all sensors OK
-[ ] python3 tests/test_offline_queue_integrity.py → queue integrity OK
-[ ] python3 tests/test_sim_detector.py    → SIM module identified
+Software:
+[ ] ls /dev/spidev*    → /dev/spidev0.0
+[ ] i2cdetect -y 1     → 1d and 76/77
+[ ] ls -l /dev/serial0 → ttyAMA0
+[ ] ls /dev/ttyUSB*    → modem + anemometer
+[ ] python3 tests/test_all_sensors.py
+[ ] python3 tests/test_offline_queue_integrity.py
+[ ] python3 tests/test_relay_siren.py   (LOUD!)
+[ ] python3 tests/test_sim_detector.py
 ```

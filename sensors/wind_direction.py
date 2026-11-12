@@ -9,8 +9,8 @@ class WindDirectionSensor:
     Sensor arah angin 4-kabel, UART:
       VCC (merah) -> 3.3V
       GND (hitam) -> GND
-      TX  (kuning) -> GPIO14 / pin 8  (RXD Raspberry Pi)
-      RX  (hijau)  -> GPIO15 / pin 10 (TXD Raspberry Pi)
+      TX  (kuning) -> GPIO15 / pin 10  (RXD Raspberry Pi)
+      RX  (hijau)  -> GPIO14 / pin 8 (TXD Raspberry Pi)
 
     Protokol: baris teks "*<kode>#", kode 1-8 = N/NE/E/SE/S/SW/W/NW.
 

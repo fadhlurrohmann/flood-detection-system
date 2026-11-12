@@ -1,10 +1,10 @@
 # EFWS — Complete Guide: Wiring → Testing → API Prototyping → Background Operation
 
 This guide from NOL until EFWS running stabil in background, using
-real hardware: Raspberry Pi 4, MCP3008 (ADC SPI), Logic Level Converter,
-BME280, Submersible pressure sensor
-(4-20mA), Module sensor voltage DC 0-25V (battery), RS485 Anemometer,
-A7670E/SIM7600 (4G+GNSS, one only), Relay 5V + Siren 12V 120dB.
+real hardware: Raspberry Pi 4 with the EFWS HAT PCB (MCP3008, battery divider,
+5V-signal dividers — see `docs/PCB.md`), 5V relay module, BME280, SEN0575 rainfall,
+Submersible pressure sensor (4-20mA), JSN-SR04T, YF-S201, UART wind direction,
+RS485 Anemometer, A7670E/SIM7600 (4G+GNSS, USB, one only), Siren 12V 120dB.
 
 Structure project this **flat** — `main.py` exists directly in root project
 (not in subfolder). `venv/`, `.env`, `scripts/`, `logs/`, `database/`
@@ -15,10 +15,9 @@ all sejajar with `main.py`.
 ## STAGE 0 — Wiring physical
 
 **REQUIRED read first**: `docs/Pinout.md` — contains tabel wiring complete per
-components, including note safety logic level converter (5V DIGITAL signals must go
-through the level converter before entering GPIO; ANALOG signals to the MCP3008
-must stay below 3.3V and connect directly, never through the LLC) and
-note safety route 12V siren.
+components, including the 5V-signal dividers (5V DIGITAL signals are divided to
+3.3V before entering GPIO; ANALOG signals to the MCP3008 must stay below 3.3V and
+connect directly) and the safety notes on the 12V siren route.
 
 After all cable installed, **DO NOT directly Run code** — continue
 first to preparation OS & check device first in Stage 2.
@@ -239,6 +238,6 @@ nano .env
 | A7670E | `AT` NOT responds | Port wrong (`ls /dev/ttyUSB*`), module not yet power-on, baudrate wrong |
 | A7670E | GPS timeout continuously | Antenna GNSS not yet installed/There is no sky open; make sure use `AT+CGNSSPWR` not `AT+CGPS` (already correct in code this) |
 | Relay/Siren | Relay "click" but siren NOT sound | source 12V not yet connected; wiring COM/NO wrong |
-| Relay/Siren | Relay NOT "click" at all | `active_low` wrong; GPIO pin in `.env` NOT according to wiring physical |
+| Relay/Siren | Relay NOT "click" at all, or siren ON when it should be off | `EFWS_RELAY_ACTIVE_LOW` wrong (active-LOW module = `true`, the default; active-HIGH module = `false`); GPIO pin in `.env` NOT according to wiring physical |
 | API | `test_webhook_api.py` failed send | check `ping 8.8.8.8` (internet running?); `EFWS_API_URL` still placeholder |
 | systemd | `status` → `failed` | `journalctl -u efws -n 50 --no-pager` for details; usually module Python not yet terinstall in venv, or `.env` NOT found |

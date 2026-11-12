@@ -115,6 +115,9 @@ PRESSURE_ADC_REF_VOLTAGE = _float("EFWS_PRESSURE_ADC_REF_VOLTAGE",3.3)
 
 
 GPIO_RELAY_SIREN  = _int("EFWS_GPIO_RELAY",  27)
+# 5V relay module, usually active-LOW (IN LOW = relay closed = siren on).
+# Set EFWS_RELAY_ACTIVE_LOW=false only if your module is active-HIGH.
+GPIO_RELAY_ACTIVE_LOW = _bool("EFWS_RELAY_ACTIVE_LOW", True)
 GPIO_STATUS_LED   = _int("EFWS_GPIO_LED",    23)
 
 
@@ -134,6 +137,12 @@ ANEMOMETER_SLAVE_ID = _int("EFWS_ANEM_SLAVE_ID", 1)
 ANEMOMETER_SPEED_REGISTER = int(_opt("EFWS_ANEM_SPEED_REGISTER", "0"), 0)
 ANEMOMETER_FUNCTION_CODE = _int("EFWS_ANEM_FUNCTION_CODE", 3)
 ANEMOMETER_SPEED_SCALE = _float("EFWS_ANEM_SPEED_SCALE", 0.1)
+
+# ─── UART wind-direction sensor ("*<1-8>#" text lines) ──────────────────────
+# Wired to the Pi's GPIO UART: sensor TX -> GPIO15/RXD (pin 10), sensor RX -> GPIO14/TXD (pin 8).
+WIND_DIR_PORT     = _opt("EFWS_WIND_DIR_PORT", "/dev/serial0")
+WIND_DIR_BAUDRATE = _int("EFWS_WIND_DIR_BAUDRATE", 9600)
+WIND_DIR_TIMEOUT  = _float("EFWS_WIND_DIR_TIMEOUT", 2.0)
 
 # ─── A7670E / SIM7670E 4G LTE Cat-1 ──────────────────────────────────────────────────────────
 A7670E_AT_PORT  = _opt("EFWS_SIM_PORT", "/dev/ttyUSB2")

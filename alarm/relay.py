@@ -1,12 +1,11 @@
 """
-5V relay driver - this relay connects the 12V/24V/220V 120dB siren
-(with built-in LED flasher) to the 12V power source.
-Most cheap relay modules are active-LOW on the IN pin (LOW = energized/closed).
-Set active_low=False if your module is active-HIGH.
+Relay driver - the relay connects the 12V 120dB siren (with built-in LED
+flasher) to the 12V battery rail.
 
-Most relay modules (with an optocoupler) are already 3.3V logic compatible,
-so a logic level converter is USUALLY not needed for the control line -
-but check your relay module's datasheet to be sure (see docs/Pinout.md).
+Wiring: 5V relay module, GPIO27 -> IN, 5V -> VCC, GND -> GND.
+Most such modules are ACTIVE-LOW (IN LOW = relay closed = siren on), which is
+the default. If your module is active-HIGH, set EFWS_RELAY_ACTIVE_LOW=false
+in .env (see docs/Pinout.md).
 """
 from config import settings
 
@@ -17,13 +16,17 @@ except ImportError:
 
 
 class Relay:
-    def __init__(self, pin=None, active_low=True):
+    def __init__(self, pin=None, active_low=None):
         self.pin = pin if pin is not None else settings.GPIO_RELAY_SIREN
-        self.active_low = active_low
+        self.active_low = (
+            active_low if active_low is not None else settings.GPIO_RELAY_ACTIVE_LOW
+        )
         if GPIO is None:
             raise RuntimeError("RPi.GPIO is not available - run this on a Raspberry Pi")
         GPIO.setmode(GPIO.BCM)
-        GPIO.setup(self.pin, GPIO.OUT)
+        # Start in the OFF state immediately so the siren never blips on init.
+        GPIO.setup(self.pin, GPIO.OUT,
+                   initial=GPIO.HIGH if self.active_low else GPIO.LOW)
         self.off()
 
     def on(self):

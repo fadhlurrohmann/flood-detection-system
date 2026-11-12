@@ -51,5 +51,6 @@ finally:
     print("\n[DONE] Alarm turned off (relay OFF).")
     print("If the siren does not sound at all, check:")
     print("  - The relay COM/NO wiring to the siren's 12V line (see docs/Pinout.md)")
-    print("  - Wrong active_low (try Relay(active_low=False) in alarm/relay.py)")
+    print("  - Wrong polarity: default is an active-LOW relay module;")
+    print("    an active-HIGH module needs EFWS_RELAY_ACTIVE_LOW=false in .env")
     print("  - The 12V source for the siren is not connected/active")
