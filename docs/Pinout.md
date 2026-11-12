@@ -26,6 +26,7 @@ Final hardware:
 | SPI CE0  (MCP3008) | GPIO8  | Pin 24 | Chip select |
 | I2C SDA (BME280)   | GPIO2  | Pin 3  | I2C data |
 | I2C SCL (BME280)   | GPIO3  | Pin 5  | I2C clock |
+| YF-S201 flow pulses (input) | GPIO16 | Pin 36 | Via LLC LV-1 (`GPIO_YF`) |
 | Siren Relay (output) | GPIO27 | Pin 13 | To 5V relay IN |
 | Status LED (output, optional) | GPIO23 | Pin 16 | Heartbeat indicator |
 | 5V Rail | — | Pin 2 & 4 | Power LLC HV (do not use this for high current) |
@@ -142,7 +143,7 @@ LLC:
 |-----------|------------|
 | VCC | 5V (directly from source) |
 | GND | Common ground |
-| AOUT | LLC **HV-1** → LV-1 → MCP3008 |
+| Signal (5V pulses) | LLC **HV-1** → LV-1 → Pi **GPIO16** (`GPIO_YF`, Pin 36) — digital, not to the MCP3008 |
 
 ### Submersible Pressure Sensor — 4-20mA loop (Water Level)
 
