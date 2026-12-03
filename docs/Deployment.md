@@ -11,6 +11,9 @@ sudo apt install -y python3-venv python3-dev i2c-tools swig liblgpio-dev
 sudo raspi-config
 # Interface Options -> SPI -> Enable
 # Interface Options -> I2C -> Enable
+# Interface Options -> Serial Port -> login shell: No, serial hardware: Yes
+echo "dtoverlay=disable-bt" | sudo tee -a /boot/firmware/config.txt   # stable UART for wind direction
+sudo systemctl disable hciuart 2>/dev/null || true
 sudo usermod -aG gpio,spi,i2c,dialout "$USER"
 # Reboot or log in again to apply interface/group changes.
 ```

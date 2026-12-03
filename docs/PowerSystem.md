@@ -1,55 +1,46 @@
-# EFWS — Power System
+# EFWS power system
 
-The external supplies (12V battery, 15V, 5V USB-C) are provided by the site setup
-and are outside the scope of the PCB. **No 12V or 15V power rail exists on the
-PCB.** The PCB is powered only from the Pi header (5V and 3.3V). It touches the
-external supplies in exactly two places, both for measurement:
-
-| PCB terminal | Wire | Why | Current |
-|--------------|------|-----|---------|
-| J2 "BATT SENSE" | Battery+ → J2-1, Battery− → J2-2 | 30k/7.5k divider → MCP3008 CH3 reads battery voltage | < 1mA |
-| J4 "LOOP" | Pressure sensor return → J4-1, 15V supply − → J4-2 | Loop current must flow through the on-board 100Ω burden → CH0 | 4-20mA |
+The PCB is powered only by the Pi header (5V and 3.3V). The 12V battery and the 15V
+supply stay off the board. Wiring steps: [Pinout.md](Pinout.md).
 
 ```
- 12V battery ─┬─(+)─► relay module COM, NO ─► Siren (+); Siren (−) ─► battery−   (off-board)
-              ├─(+)─► RS485 anemometer VCC                                          (off-board)
-              └─(+/−)► PCB J2 BATT SENSE (measurement only)
+12V battery (+) --+--> fuse --> relay COM, NO --> siren (+); siren (−) --> battery (−)
+                  +--> anemometer VCC (if its datasheet says 12V)
+                  +--> battery sensor MODULE input --> module S and − --> PCB J2
 
- 15V supply ──(+)─► pressure sensor V+                                              (off-board)
-                    sensor return ─► PCB J4-1 ─ 100Ω ─ GND
-              (−) ─► PCB J4-2 (GND)
+15V supply (+) -----> pressure sensor V+; sensor return --> PCB J4 RET (100 ohm to GND)
+15V supply (−) -----> PCB J4 15V-
 
- 5V USB-C supply ──► Raspberry Pi 4
-                       ├─ header 5V  (pins 2/4)  ─► relay module VCC, YF-S201, JSN-SR04T
-                       ├─ header 3.3V (pins 1/17) ─► MCP3008, BME280, SEN0575, wind direction
-                       └─ header GND ═══ PCB GND ═══ J2-2 ═══ J4-2   (one common ground)
+5V USB-C supply ----> Raspberry Pi 4
+                        +--> 5V pins 2/4: relay module, JSN-SR04T, YF-S201, LLC HV
+                        +--> 3.3V pin 1:  MCP3008, BME280, SEN0575, SEN0460,
+                                          wind direction, LLC LV
 ```
 
 ## Rules
 
-1. **Do not feed 5V into the PCB.** Never connect a second 5V source to header
-   pins 2/4 while the Pi's USB-C is plugged in.
-2. **Common ground is mandatory.** Battery− (J2-2) and the 15V supply − (J4-2) must
-   both reach PCB GND, otherwise CH3 and CH0 read nonsense.
-3. **J4-1 is the sensor *return*, never the 15V itself.** 15V directly on J4-1
-   puts 150mA / 2.25W into the 100Ω burden and 15V into MCP3008 CH0 (destroys it).
-   There are no protection parts on the board, so check this before power-on.
+1. Never feed 5V into the PCB while the Pi's USB-C is plugged in.
+2. **The battery never connects directly to J2.** J2 S goes straight to MCP3008 CH3 and
+   there is no divider on the PCB. Only the sensor module's S output belongs there.
+3. **J4 RET is the pressure sensor's return, never 15V.** 15V there puts 2.25W into the
+   100Ω resistor and destroys the MCP3008.
+4. Common ground is required: the module's − on J2 GND, and 15V− on J4 15V-.
+5. Anemometer power never goes through J14. J14 carries only A, B and signal ground.
 
-## Current budget (PCB, from the Pi header)
+## Current budget (approximate, from the Pi header)
 
-| Rail | Loads | Typical |
-|------|-------|---------|
-| 5V | relay module ~70-90mA, JSN-SR04T ~30mA, YF-S201 ~15mA | ~140mA |
-| 3.3V | MCP3008 <1mA, BME280 ~1mA, SEN0575 + wind direction ~a few-20mA | <50mA |
+| Rail | Loads | Total |
+|---|---|---|
+| 5V | relay 70-90mA, JSN-SR04T 30mA, YF-S201 15mA | about 140mA |
+| 3.3V | SEN0460 up to 100mA, other sensors and MCP3008 up to about 50mA | up to about 150mA |
 
-Watch out: the **4G modem on USB** can draw ~2A peaks while transmitting. Pi 4's
-USB ports share a 1.2A limit. If the modem resets or the Pi shows the undervoltage
-warning (`vcgencmd get_throttled` ≠ `0x0`), give the modem board its own 5V supply.
+A 4G modem on USB can draw peaks of about 2A, while the Pi 4's USB ports share 1.2A. If the
+modem resets, or `vcgencmd get_throttled` is not `0x0`, give the modem its own 5V supply.
 
 ## Battery settings (.env)
 
-| Variable | LiFePO4 4S (12.8V) | 3S Li-ion |
-|----------|--------------------|-----------|
+| Variable | LiFePO4 4S (12.8V) | Li-ion 3S |
+|---|---|---|
 | `EFWS_BATTERY_MAX_V` | 14.4 | 12.6 |
 | `EFWS_BATTERY_MIN_V` | 10.0 | 9.0 |
 | `EFWS_BATTERY_DIVIDER_RATIO` | 5.0 (calibrate) | 5.0 (calibrate) |

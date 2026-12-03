@@ -148,6 +148,12 @@ ANEMOMETER_SPEED_REGISTER = int(_opt("EFWS_ANEM_SPEED_REGISTER", "0"), 0)
 ANEMOMETER_FUNCTION_CODE = _int("EFWS_ANEM_FUNCTION_CODE", 3)
 ANEMOMETER_SPEED_SCALE = _float("EFWS_ANEM_SPEED_SCALE", 0.1)
 
+# ─── UART wind-direction sensor ("*<1-8>#" text lines) ──────────────────────
+# Wired to the Pi's GPIO UART: sensor TX -> GPIO15/RXD (pin 10), sensor RX -> GPIO14/TXD (pin 8).
+WIND_DIR_PORT = _opt("EFWS_WIND_DIR_PORT", "/dev/serial0")
+WIND_DIR_BAUDRATE = _int("EFWS_WIND_DIR_BAUDRATE", 9600)
+WIND_DIR_TIMEOUT = _float("EFWS_WIND_DIR_TIMEOUT", 1.0)
+
 # ─── A7670E / SIM7670E 4G LTE Cat-1 ──────────────────────────────────────────────────────────
 A7670E_AT_PORT  = _opt("EFWS_SIM_PORT", "/dev/ttyUSB2")
 A7670E_BAUDRATE = _int("EFWS_A7670E_BAUD", 115200)
