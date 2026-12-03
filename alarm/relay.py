@@ -24,9 +24,7 @@ class Relay:
         if GPIO is None:
             raise RuntimeError("RPi.GPIO is not available - run this on a Raspberry Pi")
         GPIO.setmode(GPIO.BCM)
-        # Start in the OFF state immediately so the siren never blips on init.
-        GPIO.setup(self.pin, GPIO.OUT,
-                   initial=GPIO.HIGH if self.active_low else GPIO.LOW)
+        GPIO.setup(self.pin, GPIO.OUT)
         self.off()
 
     def on(self):
@@ -38,3 +36,7 @@ class Relay:
     def is_on(self) -> bool:
         state = GPIO.input(self.pin)
         return (state == GPIO.LOW) if self.active_low else (state == GPIO.HIGH)
+
+    def close(self):
+        self.off()
+        GPIO.cleanup(self.pin)
