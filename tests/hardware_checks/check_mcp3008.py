@@ -3,12 +3,12 @@ TEST 1 — MCP3008 (SPI ADC)
 Run BEFORE testing any analog sensor (pressure/battery), because
 all of those sensors depend on this chip.
 
-Usage: python3 tests/test_mcp3008.py
+Usage: python3 tests/hardware_checks/check_mcp3008.py
 """
 import sys
 import time
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from sensors.mcp3008 import MCP3008
 

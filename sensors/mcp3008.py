@@ -85,17 +85,3 @@ def close_mcp3008():
     if _instance is not None:
         _instance.close()
         _instance = None
-
-
-if __name__ == "__main__":
-    import time
-    adc = MCP3008()
-    print(f"MCP3008 opened on SPI bus={adc.bus} device={adc.device}, VREF={adc.vref}V")
-    print("Reading all 8 channels every 1 second (Ctrl+C to stop)...\n")
-    try:
-        while True:
-            readings = [f"CH{c}={adc.read_voltage(c):.3f}V" for c in range(8)]
-            print(" | ".join(readings))
-            time.sleep(1)
-    except KeyboardInterrupt:
-        adc.close()

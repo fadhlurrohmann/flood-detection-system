@@ -43,11 +43,3 @@ class BME280Sensor:
 
     def close(self):
         self.bus.close()
-
-
-if __name__ == "__main__":
-    import time
-    sensor = BME280Sensor()
-    while True:
-        print(sensor.read())
-        time.sleep(2)

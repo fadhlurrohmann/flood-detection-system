@@ -6,11 +6,11 @@ Send one sample telemetry payload to verify:
   - The JSON format is accepted correctly
   - The Authorization header is correct (if EFWS_API_KEY is set)
 
-Usage: python3 tests/test_webhook_api.py
+Usage: python3 tests/hardware_checks/check_webhook_api.py
 """
 import sys, os
 from datetime import datetime, timezone
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import settings
 from communication.api_publisher import APIPublisher

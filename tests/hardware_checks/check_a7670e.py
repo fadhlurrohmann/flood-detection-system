@@ -6,17 +6,17 @@ and the internet data connection status (brought up via ModemManager/NetworkMana
 not directly through AT - see docs/DEPLOYMENT.md).
 
 Usage:
-  python3 tests/test_a7670e.py
-  python3 tests/test_a7670e.py --port /dev/ttyUSB2
-  python3 tests/test_a7670e.py --port /dev/ttyUSB2 --gps-timeout 120
-  python3 tests/test_a7670e.py --skip-gps
+  python3 tests/hardware_checks/check_a7670e.py
+  python3 tests/hardware_checks/check_a7670e.py --port /dev/ttyUSB2
+  python3 tests/hardware_checks/check_a7670e.py --port /dev/ttyUSB2 --gps-timeout 120
+  python3 tests/hardware_checks/check_a7670e.py --skip-gps
 """
 import sys
 import re
 import time
 import argparse
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import serial
 import serial.tools.list_ports
@@ -201,21 +201,29 @@ def test_gps(ser, timeout=90):
 
 
 def test_data_connection(ser, apn="internet"):
+    """Read-only: reports the APN and the IP, never changes the modem's settings."""
     header("TEST 6: Internet Data Connection Status")
+    resp = send_at(ser, "AT+CGDCONT?", wait=2)
+    current = re.search(r'\+CGDCONT: 1,"[^"]*","([^"]*)"', resp)
+    if current:
+        same = current.group(1).lower() == apn.lower()
+        result(OK if same else WARN, "APN (context 1):", current.group(1))
+        if not same:
+            result(INFO, f"Expected '{apn}' (--apn). This check does not change it. To set it on purpose: "
+                         f'AT+CGDCONT=1,"IP","{apn}" for the USB (RNDIS) uplink, '
+                         "or the NetworkManager GSM profile when using gsm_connect.sh.")
+    else:
+        result(WARN, "Could not read the APN", repr(resp))
+
     resp = send_at(ser, "AT+CGPADDR=1", wait=2)
     ip = re.search(r"(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})", resp)
-    if ip:
+    if ip and ip.group(1) != "0.0.0.0":
         result(OK, "IP address active:", ip.group(1))
-    else:
-        result(WARN, "No IP from the modem directly yet")
-        result(INFO, "Internet usually runs via ModemManager (check: mmcli -L, ip addr show)")
-
-    resp = send_at(ser, "AT+CGDCONT?", wait=2)
-    result(INFO, "APN config:", resp.replace("\r\n", " | ").strip())
-    if apn not in resp:
-        result(INFO, f"Setting APN to '{apn}'...")
-        send_at(ser, f'AT+CGDCONT=1,"IP","{apn}"')
-    return True
+        return True
+    result(FAIL, "No IP address: the modem has no data connection")
+    print("  Check: APN above, SIM data plan, signal; "
+          "internet usually runs via ModemManager (mmcli -L, ip addr show)")
+    return False
 
 
 def main():

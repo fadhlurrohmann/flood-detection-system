@@ -1,4 +1,4 @@
-"""Hardware-free regression suite: python -m unittest discover -s tests -p test_runtime.py -v"""
+"""Hardware-free regression suite. All code tests: python3 -m unittest discover -s tests -v"""
 import importlib.util
 import json
 import os

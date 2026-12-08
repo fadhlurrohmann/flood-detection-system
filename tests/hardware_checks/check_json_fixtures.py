@@ -7,17 +7,17 @@ Useful for:
   - Checking edge cases without needing the real sensors
 
 Usage:
-  python3 tests/test_json_fixtures.py
-  python3 tests/test_json_fixtures.py --file test_critical.json
-  python3 tests/test_json_fixtures.py --delay 1.0
+  python3 tests/hardware_checks/check_json_fixtures.py
+  python3 tests/hardware_checks/check_json_fixtures.py --file test_critical.json
+  python3 tests/hardware_checks/check_json_fixtures.py --delay 1.0
 """
 import sys, os, json, time, argparse, glob
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import settings
 from communication.api_publisher import APIPublisher
 
-FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
+FIXTURES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures")
 
 def main():
     parser = argparse.ArgumentParser()

@@ -5,12 +5,12 @@ TEST 7 — 5V Relay + 12V/24V/220V 120dB Siren (with LED flasher)
     before running this test (cover your ears / keep your distance / tell
     the people around you). This test will actually sound the physical siren.
 
-Usage: python3 tests/test_relay_siren.py
+Usage: python3 tests/hardware_checks/check_relay_siren.py
 """
 import sys
 import time
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from alarm.siren import AlarmController
 

@@ -194,8 +194,8 @@ ls /dev/spidev0.0        # must exist (MCP3008)
 i2cdetect -y 1           # 19 = AQI, 1d = rain, 76 or 77 = BME280
 ls -l /dev/serial0       # must point to ttyAMA0 (wind direction)
 ls /dev/ttyUSB*          # modem ports
-python3 tests/test_all_sensors.py
-python3 tests/test_relay_siren.py   # LOUD
+python3 tests/hardware_checks/check_all_sensors.py
+python3 tests/hardware_checks/check_relay_siren.py   # LOUD
 ```
 
 Also check in `.env`:

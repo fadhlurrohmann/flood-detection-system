@@ -8,11 +8,11 @@ This script simulates what happens when EFWS starts up in hardware mode:
   4. Save the result to .sim_cache for the next boot
 
 Usage:
-  python3 tests/test_sim_detector.py
-  python3 tests/test_sim_detector.py --force   # force a rescan, ignore the cache
+  python3 tests/hardware_checks/check_sim_detector.py
+  python3 tests/hardware_checks/check_sim_detector.py --force   # force a rescan, ignore the cache
 """
 import sys, os, json, argparse
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import settings
 
@@ -81,4 +81,4 @@ else:
     print("  1. ls /dev/ttyUSB* (make sure the USB adapter is detected)")
     print("  2. The module is powered on and the SIM card is inserted")
     print("  3. User pi is in the dialout group: sudo usermod -aG dialout pi")
-    print("  4. Try another port: python3 tests/test_a7670e.py --port /dev/ttyUSB1")
+    print("  4. Try another port: python3 tests/hardware_checks/check_a7670e.py --port /dev/ttyUSB1")

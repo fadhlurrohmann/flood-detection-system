@@ -10,10 +10,10 @@ Each line shows 50 fast samples: raw min/median/max, the voltage at the
 MCP3008 pin (V_pin), and the computed battery voltage. At the end there is an
 automatic diagnosis if the reading is unstable.
 
-Usage: python3 tests/test_battery.py
+Usage: python3 tests/hardware_checks/check_battery.py
 """
 import sys, os, time, statistics
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import settings
 from sensors.battery import BatterySensor
