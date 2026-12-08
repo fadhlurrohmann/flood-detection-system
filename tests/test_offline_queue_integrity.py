@@ -1,32 +1,36 @@
 """
-TEST — Offline queue integrity when the signal is lost.
+TEST - Offline queue integrity when the signal is lost.
 
 Goal: make sure the payload saved to the SQLite api_queue while the API is
 unreachable (4G signal lost / EFWS_API_URL unreachable) does NOT change
-in the slightest from the original payload — both when saved and when re-sent
+in the slightest from the original payload - both when saved and when re-sent
 (flushed) after the signal returns. This matters because the sensor data at the
 time of the event (e.g. a critical level) must reach the server AS-IS, not
 reconstructed/recomputed from sensor values that have since changed.
 
 How the test works:
-  1. Set EFWS_API_URL to an address guaranteed to be unreachable.
+  1. Make every POST fail without contacting any URL (monkeypatched _post_once).
   2. Send one sample payload through APIPublisher.send_telemetry() (must fail
      and automatically go into the queue).
-  3. Fetch the queue item back from the DB, compare byte-for-byte (deep equality)
-     with the original payload.
+  3. Fetch the queue item back from the DB, compare it (deep equality) with the
+     original payload.
   4. Simulate the signal returning (force online=True) then flush_queue() and
-     make sure the payload that is re-POSTed (via a monkeypatched _post_once) is exactly
-     the same as the original payload.
+     make sure the payload that is re-POSTed is exactly the original payload.
 
 Usage: python3 tests/test_offline_queue_integrity.py
 """
-import sys, os, json, tempfile
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import json
+import os
+import sys
+import tempfile
+import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("EFWS_API_URL", "http://127.0.0.1:1/unreachable-for-test")
 
-from database.db_manager import DBManager
+from config import settings
 from communication.api_publisher import APIPublisher
+from database.db_manager import DBManager
 
 SAMPLE_PAYLOAD = {
     "deviceId":    "DEV-TEST-QUEUE",
@@ -53,82 +57,48 @@ SAMPLE_PAYLOAD = {
 }
 
 
-def main():
-    print("=" * 60)
-    print("  TEST — Offline Queue Integrity")
-    print("=" * 60)
+class OfflineQueueIntegrityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = DBManager(db_path=os.path.join(self.tmp.name, "queue.db"))
+        self.api = APIPublisher()
+        # restored afterwards so other test files see the real setting
+        self.previous_retry_delay = settings.API_RETRY_DELAY
+        settings.API_RETRY_DELAY = 0
 
-    tmp_db = os.path.join(tempfile.gettempdir(), "efws_queue_integrity_test.db")
-    if os.path.exists(tmp_db):
-        os.remove(tmp_db)
+    def tearDown(self):
+        settings.API_RETRY_DELAY = self.previous_retry_delay
+        self.api.close()
+        self.db.close()
+        self.tmp.cleanup()
 
-    db  = DBManager(db_path=tmp_db)
-    api = APIPublisher()
+    def test_payload_survives_queue_and_flush_unchanged(self):
+        # 1) Signal lost: the send must fail and go into the queue.
+        # _post_once returns (delivered, status_code, response_json, transient).
+        self.api._post_once = lambda *_: (False, None, None, True)
+        self.assertFalse(self.api.send_telemetry(SAMPLE_PAYLOAD, db=self.db),
+                         "send_telemetry() should fail while the signal is lost")
 
-    failures = []
+        pending = self.db.get_pending_queue()
+        self.assertEqual(len(pending), 1, "exactly one payload should be queued")
+        self.assertEqual(json.loads(pending[0]["payload"]), SAMPLE_PAYLOAD,
+                         "the queued payload changed from the original")
 
-    # 1) Simulate offline: the send must fail & automatically go into the queue
-    # Simulate loss without ever contacting the URL from a user's .env.
-    api._post_once = lambda *_: (False, None, None, True)
-    from config import settings
-    settings.API_RETRY_DELAY = 0
-    ok = api.send_telemetry(SAMPLE_PAYLOAD, db=db)
-    if ok:
-        failures.append("send_telemetry() should have failed (endpoint is deliberately unreachable)")
-    else:
-        print("  ✅ send_telemetry() failed as expected (signal lost)")
+        # 2) Signal back: flush_queue() must re-send the exact same payload.
+        sent_payloads = []
 
-    pending = db.get_pending_queue()
-    if len(pending) != 1:
-        failures.append(f"The number of queue items must be 1, got {len(pending)}")
-    else:
-        queued = json.loads(pending[0]["payload"])
-        if queued == SAMPLE_PAYLOAD:
-            print("  ✅ The payload in the queue is IDENTICAL to the original payload (deep equality)")
-        else:
-            failures.append(f"The payload in the queue CHANGED from the original!\n  original: {SAMPLE_PAYLOAD}\n  queue   : {queued}")
+        def fake_post_once(endpoint, body):
+            sent_payloads.append(json.loads(body))
+            return True, 200, {"success": True}, False
 
-    # 2) Simulate the signal returning → flush_queue() must re-send the EXACT
-    #    SAME payload (not a new/recomputed one)
-    sent_payloads = []
-    original_post_once = api._post_once
+        self.api._post_once = fake_post_once
+        self.api.online = True
+        self.api.flush_queue(self.db)
 
-    def fake_post_once(endpoint, body):
-        sent_payloads.append(json.loads(body))
-        # _post_once now returns a 4-tuple: (delivered, status_code, response_json, transient)
-        return True, 200, {"success": True}, False
-
-    api._post_once = fake_post_once
-    api.online = True  # force the signal to be considered back
-    api.flush_queue(db)
-    api._post_once = original_post_once
-
-    if len(sent_payloads) != 1:
-        failures.append(f"flush_queue() must send 1 payload, {len(sent_payloads)} were sent")
-    elif sent_payloads[0] != SAMPLE_PAYLOAD:
-        failures.append("The payload that was RE-flushed is not the same as the original payload!")
-    else:
-        print("  ✅ The payload re-flushed after the signal returned is IDENTICAL to the original")
-
-    remaining = db.count_pending_queue()
-    if remaining != 0:
-        failures.append(f"The queue must be empty after a successful flush, {remaining} remain")
-    else:
-        print("  ✅ The queue is empty after being flushed successfully")
-
-    db.close()
-    api.close()
-    os.remove(tmp_db)
-
-    print("\n" + "=" * 60)
-    if failures:
-        print("  ❌ FAILED")
-        for f in failures:
-            print(f"   - {f}")
-        sys.exit(1)
-    else:
-        print("  ✅ All queue integrity checks PASSED.")
+        self.assertEqual(sent_payloads, [SAMPLE_PAYLOAD],
+                         "flush_queue() must re-send the original payload exactly once")
+        self.assertEqual(self.db.count_pending_queue(), 0, "the queue should be empty after a successful flush")
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

@@ -98,15 +98,3 @@ class WindSpeedSensor:
         self.device.close()
         if self._factory is not None:
             self._factory.close()
-
-
-if __name__ == "__main__":
-    sensor = WindSpeedSensor()
-    print(f"Counting on GPIO{sensor.pin}, {sensor.ms_per_hz:.3f} m/s per Hz. Ctrl+C to stop.")
-    try:
-        while True:
-            print(sensor.read_wind_speed(2.0))
-    except KeyboardInterrupt:
-        pass
-    finally:
-        sensor.close()

@@ -1,9 +1,14 @@
 """Every column in the schema must be fillable. Catches name mismatches and forgotten sensors. Temp DB only."""
-import os, sys, tempfile
+import os
+import sys
+import tempfile
+import unittest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("EFWS_API_URL", "http://127.0.0.1:1/test")
-from database.db_manager import DBManager
+
 from config import settings
+from database.db_manager import DBManager
 
 # one entry per sensor section, using the same names main.py uses; give every value a real, non-empty reading
 DATA = {
@@ -21,23 +26,21 @@ PAYLOAD = {"telemetry": [{"rainfall": 0.7}]}
 OK_TO_BE_EMPTY = {"sensor_errors"}               # only filled when a sensor fails
 
 
-def main():
-    previous_height = settings.ULTRASONIC_MOUNT_HEIGHT_M
-    with tempfile.TemporaryDirectory() as directory:
-        db = DBManager(db_path=os.path.join(directory, "t.db"))
-        try:
-            settings.ULTRASONIC_MOUNT_HEIGHT_M = 3.0
-            rid = db.log_reading(DATA, PAYLOAD)
-            row = dict(db.conn.execute("SELECT * FROM sensor_readings WHERE id=?", (rid,)).fetchone())
-            empty = [name for name, value in row.items() if value is None and name not in OK_TO_BE_EMPTY]
-            for name, value in row.items():
-                print(f"  {'FAIL' if name in empty else 'ok  '} {name:24s} {value!r}")
-            print("\nRESULT:", "ALL COLUMNS FILLED" if not empty else f"Empty columns: {empty}")
-            return 1 if empty else 0
-        finally:
-            settings.ULTRASONIC_MOUNT_HEIGHT_M = previous_height
-            db.close()
+class SchemaFillTests(unittest.TestCase):
+    def test_every_column_is_filled(self):
+        previous_height = settings.ULTRASONIC_MOUNT_HEIGHT_M
+        with tempfile.TemporaryDirectory() as directory:
+            db = DBManager(db_path=os.path.join(directory, "t.db"))
+            try:
+                settings.ULTRASONIC_MOUNT_HEIGHT_M = 3.0
+                rid = db.log_reading(DATA, PAYLOAD)
+                row = dict(db.conn.execute("SELECT * FROM sensor_readings WHERE id=?", (rid,)).fetchone())
+            finally:
+                settings.ULTRASONIC_MOUNT_HEIGHT_M = previous_height
+                db.close()
+        empty = [name for name, value in row.items() if value is None and name not in OK_TO_BE_EMPTY]
+        self.assertEqual(empty, [], f"columns left empty: {empty}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    unittest.main()

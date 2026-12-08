@@ -36,14 +36,22 @@ Run on the Pi from the repository root after configuring `.env`:
 
 ```bash
 source venv/bin/activate
-python3 tests/test_all_sensors.py
+python3 tests/hardware_checks/check_all_sensors.py
 EFWS_RUN_MODE=hardware python3 main.py
 ```
 
-Run the hardware-free regression suite (only requests and python-dotenv are needed):
+## Tests
 
-```bash
-python3 -m unittest discover -s tests -p test_runtime.py -v
-python3 -m unittest discover -s tests -p test_aqi_runtime.py -v
-python3 tests/test_aqi.py
-```
+`tests/` holds two kinds of script, kept apart by name:
+
+- `tests/test_*.py` check the code with fake hardware. They run anywhere (Pi, laptop) and need only requests and python-dotenv. Run them all with one command from the repository root:
+
+  ```bash
+  python3 -m unittest discover -s tests -v
+  ```
+
+  One file: `python3 tests/test_wind_speed.py` (or `-k <name>` with the command above).
+
+- `tests/hardware_checks/check_*.py` read the real sensors, modem, siren or API on the Pi, so discovery never collects them. Run one at a time, with `sudo systemctl stop efws` first so the GPIO, SPI, I2C and serial ports are free. Each file's docstring says what to look for. `check_all_sensors.py` reads every sensor once, then checks the modem, GPS, internet and API server, and prints one summary table; `check_relay_siren.py` sounds the 120 dB siren; `check_webhook_api.py` and `check_json_fixtures.py` POST to `EFWS_API_URL`.
+
+A new test file goes in `tests/` as `test_*.py` only if it runs without hardware or network; otherwise it goes in `tests/hardware_checks/` as `check_*.py`.

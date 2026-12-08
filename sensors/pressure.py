@@ -171,16 +171,3 @@ class PressureWaterSensor:
             "fault_out_of_range": out_of_range,
 
         }
-
-
-if __name__ == "__main__":
-
-    import time
-
-    sensor = PressureWaterSensor()
-
-    while True:
-
-        print(sensor.read())
-
-        time.sleep(2)

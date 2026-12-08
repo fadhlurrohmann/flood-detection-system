@@ -5,10 +5,10 @@ Check before running:
   sudo raspi-config → Interface Options → I2C → Yes
   i2cdetect -y 1     → 0x76 must appear (or 0x77 if the address is different)
 
-Usage: python3 tests/test_bme280.py
+Usage: python3 tests/hardware_checks/check_bme280.py
 """
 import sys, os, time
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from sensors.bme280_sensor import BME280Sensor
 

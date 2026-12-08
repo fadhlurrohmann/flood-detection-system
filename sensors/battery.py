@@ -55,11 +55,3 @@ class BatterySensor:
             raise ValueError("Battery ADC saturated; check divider ratio and input voltage")
         v = self.raw_to_voltage(raw)
         return {"voltage": v, "percent": self.voltage_to_percent(v)}
-
-
-if __name__ == "__main__":
-    import time
-    sensor = BatterySensor()
-    while True:
-        print(sensor.read())
-        time.sleep(2)

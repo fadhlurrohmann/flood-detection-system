@@ -1,16 +1,11 @@
 """Standalone hardware test runner for the YF-S201 flow sensor."""
 
-import importlib.util
-import sys
 import os
+import sys
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-module_path = os.path.join(os.path.dirname(__file__), "..", "sensors", "YF_S201.py")
-module_spec = importlib.util.spec_from_file_location("yf_s201", module_path)
-module = importlib.util.module_from_spec(module_spec)
-module_spec.loader.exec_module(module)
-YFS201 = module.YFS201
+from sensors.YF_S201 import YFS201
 
 sensor = YFS201()
 print(f"Listening on GPIO {sensor.GPIO_YF}... Ctrl+C to stop.\n")

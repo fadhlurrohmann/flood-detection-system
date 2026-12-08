@@ -13,10 +13,10 @@ What is checked:
   3. fault_open_loop is not on all the time (if it is → the loop is probably broken).
   4. depth_m is sensible (0 to PRESSURE_RANGE_M).
 
-Usage: python3 tests/test_pressure.py
+Usage: python3 tests/hardware_checks/check_pressure.py
 """
 import sys, os, time
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import settings
 from sensors.pressure import PressureWaterSensor

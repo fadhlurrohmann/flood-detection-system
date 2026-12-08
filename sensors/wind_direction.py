@@ -1,5 +1,3 @@
-import time
-
 try:
     import serial
 except ImportError:
@@ -11,24 +9,23 @@ from config import settings
 
 class WindDirectionSensor:
     """
-    Sensor arah angin 4-kabel, UART:
+    4-wire wind-direction vane on UART:
       VCC (merah) -> 3.3V
       GND (hitam) -> GND
       Sensor TX -> GPIO15 / pin 10 (Raspberry Pi RXD)
       Sensor RX -> GPIO14 / pin 8  (Raspberry Pi TXD)
 
-    Protokol: baris teks "*<kode>#", kode 1-8 = N/NE/E/SE/S/SW/W/NW.
+    Protocol: text lines "*<code>#", code 1-8 = N/NE/E/SE/S/SW/W/NW.
 
-    CATATAN PENTING (Raspberry Pi 4 + UART GPIO14/15):
-    Secara default, /dev/serial0 di RPi4 nyambung ke mini-UART, yang
-    clock-nya ikut naik-turun mengikuti frekuensi VPU core -- baudrate bisa
-    ngaco/drift kalau tidak di-lock (core_freq=250 di /boot/config.txt), atau
-    port ini masih dipakai Bluetooth (default RPi4). Kalau sensor ini sering
-    kosong/datanya acak, itu gejala khasnya. Perlu dikonfirmasi: apakah
-    /boot/config.txt Anda sudah pakai dtoverlay=disable-bt (supaya PL011 full
-    UART pindah ke GPIO14/15) dan console serial (login shell lewat UART)
-    sudah dimatikan lewat raspi-config? Kalau belum, sensor ini berisiko
-    kirim data sampah/putus-putus walau wiring & kode-nya benar.
+    IMPORTANT (Raspberry Pi 4 + UART on GPIO14/15):
+    By default /dev/serial0 on a Pi 4 is the mini-UART, whose clock follows
+    the VPU core frequency, so the baud rate drifts unless it is locked
+    (core_freq=250 in config.txt), and Bluetooth may still own the full UART
+    (the Pi 4 default). Empty or random readings from this sensor are the
+    typical symptom. Make sure config.txt has dtoverlay=disable-bt (moves the
+    PL011 full UART to GPIO14/15) and the serial login console is disabled in
+    raspi-config. Otherwise the sensor can return garbage or drop out even
+    when the wiring and code are correct.
     """
 
     def __init__(self):
@@ -39,45 +36,44 @@ class WindDirectionSensor:
             settings.WIND_DIR_BAUDRATE,
             timeout=settings.WIND_DIR_TIMEOUT,
         )
-        # Bersihkan sisa data lama yang mungkin nyangkut di buffer OS.
+        # Drop stale data that may be sitting in the OS buffer.
         self.ser.reset_input_buffer()
-        # Cache bacaan valid TERAKHIR -- dipakai kalau siklus sampling ini
-        # kebetulan belum ada baris baru masuk (sensor kirim terus tiap
+        # Cache of the LAST valid reading -- used when no new line has arrived
+        # during this sampling cycle (the sensor sends continuously every
         # beberapa ratus ms, jauh lebih cepat dari siklus baca kita).
         self._last = None
 
     _COMPASS = {
-        1: ("N",  "Utara"),
-        2: ("NE", "Timur Laut"),
-        3: ("E",  "Timur"),
-        4: ("SE", "Tenggara"),
-        5: ("S",  "Selatan"),
-        6: ("SW", "Barat Daya"),
-        7: ("W",  "Barat"),
-        8: ("NW", "Barat Laut"),
+        1: ("N",  "North"),
+        2: ("NE", "Northeast"),
+        3: ("E",  "East"),
+        4: ("SE", "Southeast"),
+        5: ("S",  "South"),
+        6: ("SW", "Southwest"),
+        7: ("W",  "West"),
+        8: ("NW", "Northwest"),
     }
 
     def _decode(self, code: int):
-        abbr, name_id = self._COMPASS.get(code, (None, None))
-        name = f"{name_id} ({abbr})" if abbr else f"Tidak diketahui ({code})"
+        abbr, name = self._COMPASS.get(code, (None, None))
+        name = name if abbr else f"Unknown ({code})"
         return abbr, name
 
     def read(self) -> dict:
         """
-        Membaca arah angin terbaru dari UART.
+        Read the latest wind direction from the UART.
 
-        Jika belum ada data di buffer saat fungsi dipanggil,
-        tunggu sampai WIND_DIR_TIMEOUT untuk mendapatkan minimal
-        satu baris data.
+        If the buffer is empty when called, wait up to WIND_DIR_TIMEOUT
+        for at least one line.
 
-        Cache bacaan valid terakhir tetap digunakan jika pada
-        siklus berikutnya tidak ada data baru.
+        The last valid reading is returned again when a later cycle
+        receives no new data.
         """
         try:
             latest_code = None
 
             # ---------------------------------------------------------
-            # 1. Tunggu data pertama jika buffer masih kosong
+            # 1. Buffer empty: wait for the first line
             # ---------------------------------------------------------
             if self.ser.in_waiting == 0:
                 raw = self.ser.readline().decode(
@@ -86,14 +82,14 @@ class WindDirectionSensor:
                 ).strip()
 
                 if raw.startswith("*") and raw.endswith("#"):
-                    angka_str = raw[1:-1]
+                    digits = raw[1:-1]
 
-                    if angka_str.isdigit():
-                        latest_code = int(angka_str)
+                    if digits.isdigit():
+                        latest_code = int(digits)
 
             # ---------------------------------------------------------
-            # 2. Kuras semua data yang masih tersisa di buffer
-            #    supaya kita mengambil data PALING BARU
+            # 2. Drain everything left in the buffer
+            #    so we keep the NEWEST reading
             # ---------------------------------------------------------
             for _ in range(64):
                 if self.ser.in_waiting == 0:
@@ -104,13 +100,13 @@ class WindDirectionSensor:
                 ).strip()
 
                 if raw.startswith("*") and raw.endswith("#"):
-                    angka_str = raw[1:-1]
+                    digits = raw[1:-1]
 
-                    if angka_str.isdigit():
-                        latest_code = int(angka_str)
+                    if digits.isdigit():
+                        latest_code = int(digits)
 
             # ---------------------------------------------------------
-            # 3. Kalau mendapatkan kode valid, update cache
+            # 3. Got a valid code: update the cache
             # ---------------------------------------------------------
             if latest_code is not None:
                 abbr, name = self._decode(latest_code)
@@ -122,19 +118,19 @@ class WindDirectionSensor:
                 }
 
             # ---------------------------------------------------------
-            # 4. Kalau punya cache, gunakan bacaan terakhir
+            # 4. Have a cached reading: return it
             # ---------------------------------------------------------
             if self._last is not None:
                 return dict(self._last)
 
             # ---------------------------------------------------------
-            # 5. Benar-benar belum pernah mendapatkan data
+            # 5. No data has ever arrived
             # ---------------------------------------------------------
             return {
                 "direction_code": None,
                 "direction_abbr": None,
                 "direction_name": None,
-                "error": "belum ada data masuk dari sensor sejak EFWS start",
+                "error": "no data received from the sensor since EFWS started",
             }
 
         except Exception as e:
@@ -147,19 +143,3 @@ class WindDirectionSensor:
 
     def close(self):
         self.ser.close()
-# Blok untuk pengetesan langsung (hardware check manual, BUKAN pytest --
-# lihat tests/hardware_checks/ untuk konvensi penamaan check_*.py project ini)
-if __name__ == "__main__":
-    sensor = WindDirectionSensor()
-    print("=== EFWS Wind Direction Test ===")
-    print("Putar baling-baling sensor... (Ctrl+C untuk berhenti)\n")
-    try:
-        while True:
-            data = sensor.read()
-            if data.get("error"):
-                print(f"Error: {data['error']}")
-            else:
-                print(f"Kode: {data['direction_code']} | {data['direction_abbr']} | {data['direction_name']}")
-            time.sleep(1)
-    except KeyboardInterrupt:
-        print("\nStopped.")
