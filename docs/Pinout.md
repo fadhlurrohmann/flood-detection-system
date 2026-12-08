@@ -6,13 +6,14 @@ to it: **match the printed name, not the wire colour** (colours vary between sel
 - PCB details: [PCB.md](PCB.md). Power details: [PowerSystem.md](PowerSystem.md).
 - This guide is for the board printed **EFWS HAT v1.1**. On v1.0 the two LLC sockets
   are swapped and there are no AQI or wind-speed connectors.
+- Wind speed uses the 3-wire ZHAFIRA pulse anemometer, not an RS485 anemometer.
 
 ## Rules that prevent damage
 
 1. **Power everything off before touching a wire** (unplug USB-C, disconnect the battery).
 2. **12V and 15V never go to the PCB or the Pi.** Not to J2, J4, J14 or anywhere else.
 3. Pi GPIO pins and MCP3008 inputs accept **0 to 3.3V only**.
-4. Only the two 5V digital signals (YF-S201, JSN ECHO) go through the LLC. Analog
+4. Only the three 5V digital signals (YF-S201, JSN ECHO, anemometer) go through the LLC. Analog
    signals (pressure, battery) must **not** go through it.
 5. Never feed 5V into the PCB. The Pi powers the PCB.
 
@@ -74,26 +75,18 @@ The names printed on the PCB are the **sensor's** own pins, so TX goes to TX.
 | TX | TX (usually yellow) | 10 (GPIO15, Pi RXD) |
 | RX | RX (usually green) | 8 (GPIO14, Pi TXD) |
 
-### J14 and J15: wind speed (RS485 anemometer)
+### J14: WIND SPD (ZHAFIRA anemometer, 3 wires, 5V)
 
-The PCB only joins the A and B wires. The Pi reads the sensor through a USB-RS485 adapter.
+| PCB pin | Anemometer wire | Pi pin |
+|---|---|---|
+| 5V | VCC | 2 / 4 |
+| GND | GND | any GND |
+| SIG | OUT / signal | 31 (GPIO6), **through LLC** HV3 → LV3 |
 
-```
-anemometer A, B --> J14 A, B ==(PCB)== J15 A, B --> USB-RS485 adapter --> Pi USB port
-anemometer VCC, GND --> external supply + and − (voltage per its datasheet). NOT the PCB
-```
-
-| From | To |
-|---|---|
-| Anemometer A (D+) | J14 **A** |
-| Anemometer B (D−) | J14 **B** |
-| Anemometer VCC | External supply **+**, never the PCB |
-| Anemometer GND | External supply **−** |
-| J15 **A** | USB-RS485 adapter A |
-| J15 **B** | USB-RS485 adapter B |
-| J14 / J15 **GND** | Only for a separate signal-ground wire or adapter GND terminal, otherwise leave empty |
-
-No reading at all? Swap A and B on one side; some brands label them the other way round.
+- Match the labels on the anemometer, not the wire colours.
+- The signal is 5V pulses (one per magnet pass), so it must go through the LLC.
+- Never power it from 3V3: its Hall sensor needs 5V.
+- Spin the cups by hand during the test; still air reads 0 m/s.
 
 ### J9: JSN-SR04T (ultrasonic distance)
 
@@ -168,6 +161,7 @@ the SIM card before powering it. See [the modem guide](Setup-SIM7600E%20%26%20SI
 - [ ] J4 RET holds only the sensor return wire; 15V− is on J4 15V-
 - [ ] J2 goes to the module's output side, not to the battery
 - [ ] No 12V or 15V wire on the PCB
+- [ ] Anemometer on J14: VCC on 5V, OUT on SIG
 - [ ] Siren runs only through relay COM/NO
 
 ## Step 6: First power-on
@@ -199,23 +193,18 @@ Then check:
 ls /dev/spidev0.0        # must exist (MCP3008)
 i2cdetect -y 1           # 19 = AQI, 1d = rain, 76 or 77 = BME280
 ls -l /dev/serial0       # must point to ttyAMA0 (wind direction)
-ls -l /dev/serial/by-id/ # USB-RS485 adapter and modem
+ls /dev/ttyUSB*          # modem ports
 python3 tests/test_all_sensors.py
 python3 tests/test_relay_siren.py   # LOUD
-```
-
-The modem also creates `/dev/ttyUSB*` ports, so `ttyUSB0` may not be the wind-speed
-adapter. Put the adapter's fixed name in `.env`:
-
-```
-EFWS_ANEM_PORT=/dev/serial/by-id/<name of the USB-RS485 adapter>
 ```
 
 Also check in `.env`:
 
 | Setting | Value |
 |---|---|
-| `EFWS_ANEM_SLAVE_ID`, `_SPEED_REGISTER`, `_SPEED_SCALE` | From the anemometer datasheet (defaults 1, 0, 0.1) |
+| `EFWS_ANEM_RADIUS_M` | Shaft centre to cup centre, in metres (default 0.07, measure it) |
+| `EFWS_ANEM_PULSES_PER_REV` | Turn the cups slowly once and count the pulses (default 1) |
+| `EFWS_ANEM_CAL_FACTOR` | Adjust until it matches a handheld anemometer (default 2.5) |
 | `EFWS_BME280_ADDR` | `0x76` or `0x77`, as shown by `i2cdetect` |
 | `EFWS_PRESSURE_RANGE_M` | From the pressure sensor label (default 3.0) |
 | `EFWS_BATTERY_DIVIDER_RATIO` | Battery voltage ÷ voltage at S (default 5.0) |
@@ -229,7 +218,8 @@ Also check in `.env`:
 | Only AQI (19) is missing | + and − wires; whether the sensor needs a 5V supply (check that its data lines stay at 3.3V first) |
 | No flow or no distance | LLC fitted? LV on the left, HV on the right? |
 | Wind direction empty or garbled | Serial login shell off? `disable-bt` set? TX on TX? |
-| Wind speed error | A/B swapped, wrong `EFWS_ANEM_PORT`, wrong slave ID, sensor without power |
+| Wind speed always 0 | Spinning the cups? VCC on 5V? OUT on SIG? LLC fitted? |
+| Wind speed wrong | Calibrate radius, pulses per revolution and factor in `.env`. Below 1.5 m/s it cannot measure reliably |
 | Pressure reads about 0mA | Broken loop wire or 15V supply off. This does not mean the tank is empty |
 | Battery reads wrong | Module − on J2 GND? Calibrate the divider ratio |
 | Siren always on | `EFWS_RELAY_ACTIVE_LOW` wrong, NC used instead of NO, or a relay that needs a 5V signal |
@@ -239,7 +229,7 @@ Also check in `.env`:
 | Pi pin | BCM | Used for |
 |---|---|---|
 | 1 | 3.3V | All 3V3 pins, MCP3008 VDD/VREF, LLC LV |
-| 2, 4 | 5V | Relay, JSN, YF-S201, LLC HV |
+| 2, 4 | 5V | Relay, JSN, YF-S201, anemometer, LLC HV |
 | 3 | GPIO2 | I2C SDA: BME280, rain, AQI |
 | 5 | GPIO3 | I2C SCL: BME280, rain, AQI |
 | 8 | GPIO14 | Pi TXD → wind direction RX |
@@ -247,13 +237,14 @@ Also check in `.env`:
 | 12 | GPIO18 | JSN ECHO (from LLC LV2) |
 | 13 | GPIO27 | Relay IN |
 | 15 | GPIO22 | JSN TRIG |
+| 31 | GPIO6 | Anemometer pulses (from LLC LV3) |
 | 19 | GPIO10 | MCP3008 DIN (chip pin 11) |
 | 21 | GPIO9 | MCP3008 DOUT (chip pin 12) |
 | 23 | GPIO11 | MCP3008 CLK (chip pin 13) |
 | 24 | GPIO8 | MCP3008 CS (chip pin 10) |
 | 36 | GPIO16 | YF-S201 pulses (from LLC LV1) |
 | 6, 9, 14, 20, 25, 30, 34, 39 | GND | Common ground |
-| USB | | USB-RS485 adapter (wind speed), 4G modem |
+| USB | | 4G modem |
 
 Pin 17 (3.3V) and all other GPIO pins are not used. The software can drive a status LED
 on GPIO23 (pin 16), but the PCB has no LED.

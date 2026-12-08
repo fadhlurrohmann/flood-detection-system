@@ -10,7 +10,7 @@ Raspberry Pi monitoring runtime with nine sensor drivers and main's telemetry co
 | Battery voltage, divider module | `sensors/battery.py` | MCP3008 CH3 |
 | Rainfall, DFRobot SEN0575 | `sensors/rainfall.py` | I2C bus 1, address 0x1D |
 | Temperature, humidity, ambient pressure, BME280 | `sensors/bme280_sensor.py` | I2C bus 1, address 0x76 |
-| Wind speed, Modbus anemometer | `sensors/wind_speed.py` | Configurable RS485 serial port |
+| Wind speed, ZHAFIRA Hall pulse anemometer | `sensors/wind_speed.py` | GPIO6 via LLC, calibrate radius/pulses/factor |
 | Wind direction | `sensors/wind_direction.py` | Configurable UART, default /dev/serial0 |
 | Particulates and ISPU/AQI, SEN0460 | `sensors/aqi.py` | I2C bus 1, address 0x19 |
 
@@ -28,7 +28,7 @@ AQI adds `pm1`, `pm25`, `pm10` (ug/m3), `aqi`, and `aqi_provisional` to every te
 
 The SEN0460 defaults to a nonblocking 30-second warm-up; other sensors and alarms continue during it. Configure `EFWS_AQI_ADDR`, `EFWS_AQI_WINDOW_SEC`, `EFWS_AQI_WARMUP_SEC`, and optionally `EFWS_AQI_WAKE` in `.env`. AQI is monitored and reported; it does not add a siren trigger. Mock mode includes synthetic particulate readings and the same rolling calculation.
 
-Ultrasonic-derived depth is used locally only when `EFWS_ULTRASONIC_MOUNT_HEIGHT_M` is measured. Otherwise the configured raw-distance threshold applies. `sps_depth_m` always means pressure depth and is null on a pressure fault; it is never replaced by another sensor's measurement. Use distinct wind and modem serial ports.
+Ultrasonic-derived depth is used locally only when `EFWS_ULTRASONIC_MOUNT_HEIGHT_M` is measured. Otherwise the configured raw-distance threshold applies. `sps_depth_m` always means pressure depth and is null on a pressure fault; it is never replaced by another sensor's measurement. Use distinct wind-direction and modem serial ports.
 
 See [deployment](docs/Deployment.md), [current wiring](docs/Pinout.md), and [runtime behavior/API fields](docs/Architecture.md).
 

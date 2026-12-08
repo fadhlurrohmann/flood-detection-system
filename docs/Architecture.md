@@ -18,9 +18,9 @@
 │              │         │                            │           │  (digital) │
 │  Battery)    │         │                            │           └────────────┘
 └──────────────┘         │                            │
-┌──────────────┐  USB    │                            │  USB/UART  ┌─────────────┐
-│ RS485 (s/d   │◄───────►│                            │───────────►│ A7670E /    │──► 4G Network
-│ Anemometer   │         │                            │            │ SIM7600     │
+┌──────────────┐  GPIO   │                            │  USB/UART  ┌─────────────┐
+│ Anemometer   │────────►│                            │───────────►│ A7670E /    │──► 4G Network
+│ (pulses)     │         │                            │            │ SIM7600     │
 └──────────────┘         └─────────────┬──────────────┘            │ (one only) │
                                         │                          └─────────────┘
                           ┌─────────────┴──────────────┐
@@ -67,7 +67,7 @@ Existing pending payloads are replayed unchanged, including older formats. Verif
 
 ## Deployment notes
 
-Configure different serial devices for RS485 wind speed, UART wind direction, and modem AT access. The modem detector skips configured wind ports, including symlink aliases. The default 12 pulses/litre flow calibration and 1 mm hourly rainfall limit come from main; verify them against the actual meter and site requirements. High-water alarm direction and consecutive confirmation come from the working sensor-removal branch.
+Wind speed is a Hall pulse counter on GPIO6; set its radius, pulses per revolution and factor in `.env`. Configure different serial devices for UART wind direction and modem AT access. The modem detector skips the configured wind-direction port, including symlink aliases. The default 12 pulses/litre flow calibration and 1 mm hourly rainfall limit come from main; verify them against the actual meter and site requirements. High-water alarm direction and consecutive confirmation come from the working sensor-removal branch.
 
 The modem's GNSS is still handled by Python's GPS worker. Do not run a shell GPS reader concurrently on the same AT port. Modem/network setup scripts remain separate from the application.
 

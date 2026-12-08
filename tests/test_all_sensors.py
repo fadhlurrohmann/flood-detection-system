@@ -15,7 +15,7 @@ TESTS = [
     ("Water flow", "sensors.YF_S201", "YFS201", "read_flow_rate"),
     ("Battery voltage", "sensors.battery", "BatterySensor", "read"),
     ("BME280", "sensors.bme280_sensor", "BME280Sensor", "read"),
-    ("Wind speed", "sensors.wind_speed", "WindSpeedSensor", "read"),
+    ("Wind speed", "sensors.wind_speed", "WindSpeedSensor", "read_wind_speed"),
     ("Wind direction", "sensors.wind_direction", "WindDirectionSensor", "read"),
     ("Air quality", "sensors.aqi", "AQISensor", "read"),
 ]
@@ -64,7 +64,7 @@ def main():
         print("\nFor failed sensors:")
         print("  - SPI: ls /dev/spidev*  (pressure and battery through MCP3008)")
         print("  - I2C: i2cdetect -y 1   (rainfall sensor)")
-        print("  - GPIO: verify distance and flow pins in .env")
+        print("  - GPIO: verify distance, flow and wind-speed pins in .env")
         print("  - See docs/Pinout.md for complete wiring details")
         return 1
 

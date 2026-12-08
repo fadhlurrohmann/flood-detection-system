@@ -139,14 +139,14 @@ ULTRASONIC_MOUNT_HEIGHT_M = (
 GPIO_YF = _int("EFWS_GPIO_YF", _int("EWF_GPIO_YF", 16))
 FLOW_PULSES_PER_LITER = _float("EFWS_FLOW_PULSES_PER_LITER", 12.0)
 
-# ─── RS485 wind-speed anemometer (Modbus RTU) ───────────────────────────────
-# Verify register address and scale against the specific anemometer datasheet.
-ANEMOMETER_PORT = _opt("EFWS_ANEM_PORT", "/dev/ttyUSB0")
-ANEMOMETER_BAUDRATE = _int("EFWS_ANEM_BAUDRATE", 9600)
-ANEMOMETER_SLAVE_ID = _int("EFWS_ANEM_SLAVE_ID", 1)
-ANEMOMETER_SPEED_REGISTER = int(_opt("EFWS_ANEM_SPEED_REGISTER", "0"), 0)
-ANEMOMETER_FUNCTION_CODE = _int("EFWS_ANEM_FUNCTION_CODE", 3)
-ANEMOMETER_SPEED_SCALE = _float("EFWS_ANEM_SPEED_SCALE", 0.1)
+# ─── Wind speed: ZHAFIRA Hall-effect pulse anemometer ───────────────────────
+# 5V SIG -> LLC HV3/LV3 -> GPIO6 (pin 31). See sensors/wind_speed.py.
+# Placeholders until measured: radius = shaft centre to cup centre,
+# pulses per revolution = magnets, factor = adjust against a reference meter.
+GPIO_WIND_SPEED = _int("EFWS_GPIO_WIND_SPEED", 6)
+ANEMOMETER_RADIUS_M = _float("EFWS_ANEM_RADIUS_M", 0.07)
+ANEMOMETER_PULSES_PER_REV = _float("EFWS_ANEM_PULSES_PER_REV", 1.0)
+ANEMOMETER_CAL_FACTOR = _float("EFWS_ANEM_CAL_FACTOR", 2.5)
 
 # ─── UART wind-direction sensor ("*<1-8>#" text lines) ──────────────────────
 # Wired to the Pi's GPIO UART: sensor TX -> GPIO15/RXD (pin 10), sensor RX -> GPIO14/TXD (pin 8).

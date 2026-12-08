@@ -67,8 +67,8 @@ def _identify_port(port: str) -> "str | None":
     """
     if serial is None:
         raise RuntimeError("pyserial is not installed - pip install pyserial")
-    # Wind and modem ports must be distinct; never probe a sensor with AT commands.
-    reserved = (settings.ANEMOMETER_PORT, settings.WIND_DIR_PORT)
+    # The wind-direction UART must never be probed with AT commands.
+    reserved = (settings.WIND_DIR_PORT,)
     if os.path.realpath(port) in {os.path.realpath(p) for p in reserved}:
         logger.debug("Skipping reserved wind sensor port %s", port)
         return None
@@ -227,7 +227,7 @@ class SimInterface:
 
     def _init_driver(self, port: str, module: str):
         if os.path.realpath(port) in {os.path.realpath(p) for p in
-                                     (settings.ANEMOMETER_PORT, settings.WIND_DIR_PORT)}:
+                                     (settings.WIND_DIR_PORT,)}:
             raise ValueError(f"Modem port {port} is reserved for a wind sensor")
         if module == "a7670e":
             from communication.a7670e import A7670E

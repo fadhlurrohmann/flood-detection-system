@@ -292,10 +292,10 @@ class RuntimeTests(unittest.TestCase):
     def test_modem_detection_never_probes_wind_sensor_port(self):
         from communication import sim_detector
         with patch.object(sim_detector, "serial", Mock()) as serial:
-            self.assertIsNone(sim_detector._identify_port(settings.ANEMOMETER_PORT))
+            self.assertIsNone(sim_detector._identify_port(settings.WIND_DIR_PORT))
             serial.Serial.assert_not_called()
         with self.assertRaisesRegex(ValueError, "reserved"):
-            sim_detector.SimInterface(settings.ANEMOMETER_PORT, "a7670e")
+            sim_detector.SimInterface(settings.WIND_DIR_PORT, "a7670e")
 
     def test_bme_driver_uses_external_library_and_closes_failed_initialization(self):
         from sensors import bme280_sensor

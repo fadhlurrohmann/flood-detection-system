@@ -37,7 +37,7 @@ Set the device ID/token, real API base URL, fallback latitude/longitude, and `EF
 
 Check [Pinout.md](Pinout.md), pressure range/burden/ADC reference, voltage divider ratio and battery endpoints, and flow pulses/litre. Battery percentage is only a linear voltage estimate. Configure the optional ultrasonic mounting height to use distance as a depth alarm/fallback. Without that measurement it reports distance only.
 
-Edit `config/thresholds.json` for site-appropriate high-water, pressure, distance, hourly rainfall, and environmental limits. The example water limit is 0.5 m and main's hourly rain limit is 1 mm. With 180-second sampling and three consecutive danger readings, activation can take roughly nine minutes. Remote numeric thresholds override local fields. Match the flow calibration (default 12 pulses/litre) to the installed meter. Configure wind speed's Modbus address/register/scale and wind direction's UART settings in `.env`; neither may share the modem's AT port.
+Edit `config/thresholds.json` for site-appropriate high-water, pressure, distance, hourly rainfall, and environmental limits. The example water limit is 0.5 m and main's hourly rain limit is 1 mm. With 180-second sampling and three consecutive danger readings, activation can take roughly nine minutes. Remote numeric thresholds override local fields. Match the flow calibration (default 12 pulses/litre) to the installed meter. Set the anemometer radius, pulses per revolution and calibration factor in `.env`. Wind direction's UART must not share the modem's AT port.
 
 ## Validate and run
 
