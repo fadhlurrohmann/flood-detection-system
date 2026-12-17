@@ -12,17 +12,23 @@ sudo raspi-config
 # Interface Options -> SPI -> Enable
 # Interface Options -> I2C -> Enable
 # Interface Options -> Serial Port -> login shell: No, serial hardware: Yes
-echo "dtoverlay=disable-bt" | sudo tee -a /boot/firmware/config.txt   # stable UART for wind direction
-sudo systemctl disable hciuart 2>/dev/null || true
 sudo usermod -aG gpio,spi,i2c,dialout "$USER"
 # Reboot or log in again to apply interface/group changes.
 ```
+
+Keep Bluetooth on: it is used for a Bluetooth keyboard when debugging. Wind direction then
+runs on the mini UART (`/dev/serial0 -> ttyS0`), which is fine for this 9600-baud sensor
+because enabling the serial port locks the core clock it depends on. Add
+`dtoverlay=disable-bt` to `/boot/firmware/config.txt` (which moves the full UART, `ttyAMA0`,
+to GPIO14/15) only on a unit that will never need Bluetooth. Current Pi OS has no
+`hciuart` service, so there is nothing else to disable.
 
 After logging back in:
 
 ```bash
 cd ~/Documents/flood-detection-system
 ls /dev/spidev0.0
+ls -l /dev/serial0   # ttyS0 with Bluetooth on, ttyAMA0 with disable-bt
 i2cdetect -y 1
 # Expected: rain 1d, SEN0460 AQI 19, BME280 76 or 77.
 python3 -m venv venv

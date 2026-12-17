@@ -183,16 +183,20 @@ sudo raspi-config
 # Interface Options -> SPI -> Yes
 # Interface Options -> I2C -> Yes
 # Interface Options -> Serial Port -> login shell: No, serial hardware: Yes
-echo "dtoverlay=disable-bt" | sudo tee -a /boot/firmware/config.txt
 sudo reboot
 ```
+
+Bluetooth stays on (Bluetooth keyboard for debugging), so wind direction uses the mini UART,
+`ttyS0`. That works for this sensor. Only on a unit that will never need Bluetooth, add
+`dtoverlay=disable-bt` to `/boot/firmware/config.txt` to move the full UART (`ttyAMA0`) to
+GPIO14/15.
 
 Then check:
 
 ```bash
 ls /dev/spidev0.0        # must exist (MCP3008)
 i2cdetect -y 1           # 19 = AQI, 1d = rain, 76 or 77 = BME280
-ls -l /dev/serial0       # must point to ttyAMA0 (wind direction)
+ls -l /dev/serial0       # must exist: ttyS0 (Bluetooth on) or ttyAMA0 (disable-bt)
 ls /dev/ttyUSB*          # modem ports
 python3 tests/hardware_checks/check_all_sensors.py
 python3 tests/hardware_checks/check_relay_siren.py   # LOUD
@@ -217,7 +221,8 @@ Also check in `.env`:
 | `i2cdetect` shows nothing | I2C enabled? SDA and SCL swapped? |
 | Only AQI (19) is missing | + and − wires; whether the sensor needs a 5V supply (check that its data lines stay at 3.3V first) |
 | No flow or no distance | LLC fitted? LV on the left, HV on the right? |
-| Wind direction empty or garbled | Serial login shell off? `disable-bt` set? TX on TX? |
+| `/dev/serial0` missing | Serial hardware not enabled in raspi-config, or no reboot since |
+| Wind direction empty or garbled | Serial login shell off? TX on TX? Still garbled on `ttyS0`: use `disable-bt` if Bluetooth is not needed |
 | Wind speed always 0 | Spinning the cups? VCC on 5V? OUT on SIG? LLC fitted? |
 | Wind speed wrong | Calibrate radius, pulses per revolution and factor in `.env`. Below 1.5 m/s it cannot measure reliably |
 | Pressure reads about 0mA | Broken loop wire or 15V supply off. This does not mean the tank is empty |

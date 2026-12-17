@@ -17,15 +17,14 @@ class WindDirectionSensor:
 
     Protocol: text lines "*<code>#", code 1-8 = N/NE/E/SE/S/SW/W/NW.
 
-    IMPORTANT (Raspberry Pi 4 + UART on GPIO14/15):
-    By default /dev/serial0 on a Pi 4 is the mini-UART, whose clock follows
-    the VPU core frequency, so the baud rate drifts unless it is locked
-    (core_freq=250 in config.txt), and Bluetooth may still own the full UART
-    (the Pi 4 default). Empty or random readings from this sensor are the
-    typical symptom. Make sure config.txt has dtoverlay=disable-bt (moves the
-    PL011 full UART to GPIO14/15) and the serial login console is disabled in
-    raspi-config. Otherwise the sensor can return garbage or drop out even
-    when the wiring and code are correct.
+    UART on GPIO14/15 (Raspberry Pi 3/4):
+    With Bluetooth on (the default, and needed for a Bluetooth debug keyboard)
+    /dev/serial0 is the mini UART, ttyS0. Its baud rate follows the core
+    clock, but enabling the serial port in raspi-config locks that clock, so
+    9600 baud works. The serial login console must be off, or it writes into
+    the port. If readings are still empty or garbled and Bluetooth is not
+    needed, dtoverlay=disable-bt in config.txt moves the full UART (ttyAMA0)
+    to GPIO14/15.
     """
 
     def __init__(self):

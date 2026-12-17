@@ -64,7 +64,7 @@ SENSORS = [
      f"GPIO{settings.GPIO_WIND_SPEED}, J14, LLC HV3->LV3"),
     ("Wind direction", "sensors.wind_direction", "WindDirectionSensor", "read",
      lambda r: f"{r['direction_abbr']} ({r['direction_name']})",
-     f"{settings.WIND_DIR_PORT}, serial console off, dtoverlay=disable-bt, TX/RX not swapped"),
+     f"{settings.WIND_DIR_PORT}, serial hardware on, serial console off, TX/RX not swapped"),
     ("Air quality", "sensors.aqi", "AQISensor", "read",
      lambda r: f"PM2.5 {r['pm25']}, PM10 {r['pm10']} ug/m3, ISPU {r['aqi']}",
      f"i2cdetect -y 1 must show {settings.AQI_I2C_ADDRESS:x}, SDA/SCL wiring, 3.3V"),

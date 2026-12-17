@@ -7,8 +7,8 @@ vane by hand: the direction should follow it through N, NE, E, ... NW.
 Before running:
   - EFWS_WIND_DIR_PORT in .env points at the vane (default /dev/serial0),
     not at the modem's AT port
-  - the serial login console is off (raspi-config) and, on a Pi 4,
-    dtoverlay=disable-bt is in /boot/firmware/config.txt (/boot/config.txt on older Pi OS)
+  - raspi-config -> Serial Port: login shell No, serial hardware Yes
+    (/dev/serial0 must exist; ttyS0 with Bluetooth on is fine)
   - stop efws first if it is running, or the port is busy:
       sudo systemctl stop efws
 
