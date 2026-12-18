@@ -115,6 +115,10 @@ PRESSURE_MIN_MA     = _float("EFWS_PRESSURE_MIN_MA",       4.0)
 PRESSURE_MAX_MA     = _float("EFWS_PRESSURE_MAX_MA",      20.0)
 PRESSURE_RANGE_M    = _float("EFWS_PRESSURE_RANGE_M",      3.0)  # full sensor range, adjust to the datasheet
 PRESSURE_ADC_REF_VOLTAGE = _float("EFWS_PRESSURE_ADC_REF_VOLTAGE",3.3)
+# Each reading = trimmed mean of N ADC samples spread over N x interval (default 50 x 2ms = 0.1s,
+# five 50Hz mains cycles). One raw sample jumped ~0.9mA (~20cm) on the prototype.
+PRESSURE_SAMPLES             = _int("EFWS_PRESSURE_SAMPLES", 50)
+PRESSURE_SAMPLE_INTERVAL_SEC = _float("EFWS_PRESSURE_SAMPLE_INTERVAL_SEC", 0.002)
 
 
 GPIO_RELAY_SIREN  = _int("EFWS_GPIO_RELAY",  27)

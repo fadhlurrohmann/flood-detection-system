@@ -26,7 +26,9 @@ print(f"  TEST — Submersible Pressure Sensor (MCP3008 CH{settings.ADC_CHANNEL_
 print("=" * 60)
 print(f"R_BURDEN    : {settings.PRESSURE_BURDEN_OHM}Ω")
 print(f"mA range    : {settings.PRESSURE_MIN_MA}-{settings.PRESSURE_MAX_MA}mA")
-print(f"Depth range : 0-{settings.PRESSURE_RANGE_M}m  (adjust EFWS_PRESSURE_RANGE_M if the datasheet differs)\n")
+print(f"Depth range : 0-{settings.PRESSURE_RANGE_M}m  (adjust EFWS_PRESSURE_RANGE_M if the datasheet differs)")
+print(f"Filter      : trimmed mean of {settings.PRESSURE_SAMPLES} samples, "
+      f"{settings.PRESSURE_SAMPLE_INTERVAL_SEC * 1000:g}ms apart\n")
 
 try:
     sensor = PressureWaterSensor()
@@ -35,7 +37,7 @@ except Exception as e:
     print("Check: ls /dev/spidev* must show /dev/spidev0.0")
     sys.exit(1)
 
-N = 5
+N = 10
 fault_count = 0
 readings = []
 
@@ -47,7 +49,7 @@ try:
         if r["fault_open_loop"]:
             fault_count += 1
         flag = "  ⚠️ fault_open_loop!" if r["fault_open_loop"] else ""
-        print(f"  [{i+1}] current={r['current_ma']}mA  depth={r['depth_m']}m  "
+        print(f"  [{i+1:2d}] raw={r['adc_raw']}  current={r['current_ma']}mA  depth={r['depth_m']}m  "
               f"pressure={r['pressure_bar']}bar{flag}")
         time.sleep(2)
 except KeyboardInterrupt:
@@ -74,8 +76,18 @@ elif fault_count > 0:
 else:
     print("  ✅ No fault_open_loop during the test")
 
-depth_values = [r["depth_m"] for r in readings]
-if any(d < 0 or d > settings.PRESSURE_RANGE_M for d in depth_values):
+spread = max(ma_values) - min(ma_values)
+spread_m = spread / (settings.PRESSURE_MAX_MA - settings.PRESSURE_MIN_MA) * settings.PRESSURE_RANGE_M
+if spread <= 0.2:
+    print(f"  ✅ Stable: readings spread {spread:.3f}mA (~{spread_m * 100:.1f}cm)")
+else:
+    print(f"  ⚠️  Unstable: readings spread {spread:.3f}mA (~{spread_m * 100:.1f}cm). "
+          "Keep the sensor still; check the loop supply, grounding and the 4G modem")
+
+depth_values = [r["depth_m"] for r in readings if r["depth_m"] is not None]
+if not depth_values:
+    problems.append("No depth reading: every reading was a loop fault or out of range")
+elif any(d < 0 or d > settings.PRESSURE_RANGE_M for d in depth_values):
     problems.append(f"Some depth_m values are outside the range 0-{settings.PRESSURE_RANGE_M}m")
 else:
     print(f"  ✅ depth_m is all in the range 0-{settings.PRESSURE_RANGE_M}m ({min(depth_values)}-{max(depth_values)}m)")

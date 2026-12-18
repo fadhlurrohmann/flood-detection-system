@@ -358,18 +358,49 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(all(isinstance(s, NullSensor) for s in sensors.values()))
         alarm.silence()
 
-    def test_pressure_single_sample_and_open_loop(self):
+    def make_pressure(self, samples=8):
         adc = Mock()
         with patch("sensors.pressure.get_mcp3008", return_value=adc):
-            sensor = PressureWaterSensor()
+            sensor = PressureWaterSensor(samples=samples, sample_interval_s=0)
+        return sensor, adc
+
+    def test_pressure_filtered_value_and_open_loop(self):
+        sensor, adc = self.make_pressure()
         adc.read_raw.return_value = 310
         result = sensor.read()
-        self.assertEqual(adc.read_raw.call_count, 1)
+        self.assertEqual(adc.read_raw.call_count, 8)
         self.assertAlmostEqual(result["depth_m"], 1.125, delta=0.01)
         adc.read_raw.return_value = 0
         result = sensor.read()
         self.assertTrue(result["fault_open_loop"])
         self.assertIsNone(result["depth_m"])
+
+    def test_pressure_spikes_are_dropped(self):
+        sensor, adc = self.make_pressure()
+        adc.read_raw.side_effect = [310, 310, 900, 310, 0, 310, 310, 310]
+        result = sensor.read()
+        self.assertAlmostEqual(result["adc_raw"], 310)
+        self.assertFalse(result["fault_open_loop"])
+        self.assertAlmostEqual(result["depth_m"], 1.125, delta=0.01)
+
+    def test_pressure_noise_is_averaged(self):
+        sensor, adc = self.make_pressure()
+        adc.read_raw.side_effect = [300, 320, 305, 315, 310, 310, 302, 318]
+        self.assertAlmostEqual(sensor.read()["adc_raw"], 310, delta=1)
+
+    def test_pressure_saturation_is_out_of_range(self):
+        sensor, adc = self.make_pressure()
+        adc.read_raw.side_effect = [1023] * 6 + [1000, 1010]
+        result = sensor.read()
+        self.assertTrue(result["fault_out_of_range"])
+        self.assertIsNone(result["depth_m"])
+
+    def test_pressure_rejects_bad_sampling_settings(self):
+        with patch("sensors.pressure.get_mcp3008", return_value=Mock()):
+            with self.assertRaises(ValueError):
+                PressureWaterSensor(samples=0)
+            with self.assertRaises(ValueError):
+                PressureWaterSensor(sample_interval_s=float("nan"))
 
     def test_battery_scaling_and_invalid_calibration(self):
         with patch("sensors.battery.get_mcp3008", return_value=Mock(read_raw=Mock(return_value=744))):
